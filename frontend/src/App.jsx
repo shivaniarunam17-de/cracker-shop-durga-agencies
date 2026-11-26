@@ -1719,7 +1719,6 @@ const App = () => {
                   <li><a href="#" className="footer-link" onClick={() => setView('shop')}>Shipping Policy</a></li>
                   <li><a href="#" className="footer-link" onClick={() => setView('shop')}>Returns & Refunds</a></li>
                   <li><a href="#" className="footer-link" onClick={() => setView('shop')}>Privacy Policy</a></li>
-                  <li><a href="/admin" className="footer-link" onClick={(e) => { e.preventDefault(); setView('admin'); }}>🔐 Admin Portal</a></li>
                 </ul>
               </div>
 
@@ -1728,7 +1727,9 @@ const App = () => {
                 <p style={{ color: '#a0aec0', fontSize: '0.85rem', lineHeight: '1.6' }}>
                   📞 {settings.shop_phone || '+91 76048 49468'}<br />
                   📍 {settings.shop_address || '2/553D, Mettamalai, Sivakasi - 626 230'}<br />
-                  {settings.gst_number && <>🏷️ <strong>GSTIN:</strong> {settings.gst_number}<br /></>}
+                  <span style={{ display: 'block', marginTop: '6px', color: '#f59e0b', fontWeight: '800' }}>
+                    🏷️ <strong>GSTIN:</strong> {settings.gst_number || '3AAIFD5733F1ZO'}
+                  </span>
                 </p>
               </div>
 
