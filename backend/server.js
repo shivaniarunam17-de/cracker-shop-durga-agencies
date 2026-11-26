@@ -305,6 +305,8 @@ async function initDB() {
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN originalPrice DECIMAL(10,2)`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN offer INT DEFAULT 0`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN subtotal DECIMAL(10,2)`); } catch (e) { }
+    try { await db.execute(`ALTER TABLE products ADD COLUMN costPrice DECIMAL(10,2) DEFAULT 0 AFTER price`); } catch (e) { }
+    try { await db.execute(`ALTER TABLE order_items ADD COLUMN costPrice DECIMAL(10,2) DEFAULT 0 AFTER price`); } catch (e) { }
 
     // Migrate legacy bills: Update existing orders that don't have a 4-character suffix (e.g. length of 'DA-2026-0001' is 12)
     try {
@@ -506,16 +508,65 @@ app.post('/api/admin/login', (req, res) => {
   }
 });
 
-// 6. Admin: Get all orders
+// 6. Admin: Get all orders with cost & profit calculations
 app.get('/api/admin/orders', authenticateAdmin, async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM orders ORDER BY orderDate DESC');
-    // Attach items to each order
+    const [prodRows] = await db.query('SELECT id, name, costPrice, price FROM products');
+    const costMap = {};
+    for (const p of prodRows) {
+      if (p.name) costMap[p.name.trim().toLowerCase()] = parseFloat(p.costPrice) || 0;
+      if (p.id) costMap[`id_${p.id}`] = parseFloat(p.costPrice) || 0;
+    }
+
+    // Attach items to each order & calculate profit
     for (const order of rows) {
       const [items] = await db.query('SELECT * FROM order_items WHERE orderId = ?', [order.id]);
+      let totalCost = 0;
+      for (const item of items) {
+        let cp = parseFloat(item.costPrice) || 0;
+        if (!cp && item.name) {
+          cp = costMap[item.name.trim().toLowerCase()] || costMap[`id_${item.productId}`] || 0;
+        }
+        item.costPrice = cp;
+        const qty = parseInt(item.qty, 10) || 1;
+        totalCost += (cp * qty);
+      }
       order.items = items;
+      order.totalCost = totalCost;
+      order.totalProfit = Math.max(0, (parseFloat(order.totalAmount) || 0) - totalCost);
     }
     res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 7c. Admin: Update individual product cost price (wholesale buy rate)
+app.patch('/api/admin/products/:id/cost-price', authenticateAdmin, async (req, res) => {
+  try {
+    const { costPrice } = req.body;
+    await db.execute('UPDATE products SET costPrice = ? WHERE id = ?', [parseFloat(costPrice) || 0, req.params.id]);
+    productsCache = null;
+    res.json({ success: true, message: 'Cost price updated successfully!' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 7d. Admin: Bulk update product cost prices
+app.post('/api/admin/products/bulk-cost-price', authenticateAdmin, async (req, res) => {
+  try {
+    const { updates } = req.body;
+    if (Array.isArray(updates)) {
+      for (const u of updates) {
+        if (u.id) {
+          await db.execute('UPDATE products SET costPrice = ? WHERE id = ?', [parseFloat(u.costPrice) || 0, u.id]);
+        }
+      }
+    }
+    productsCache = null;
+    res.json({ success: true, message: 'Bulk cost prices updated successfully!' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

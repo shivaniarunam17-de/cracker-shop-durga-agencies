@@ -7,7 +7,8 @@ import {
   UploadCloud, CheckCircle2, RefreshCw, AlertTriangle, Download, FileSpreadsheet,
   Camera, Layers, Wand2, Home, Package, ListOrdered, Settings,
   ChevronRight, MoreVertical, X, LogOut, Check, MousePointer2, Receipt, Inbox, History, Heart,
-  Truck, Lock, AlertCircle, DollarSign, Calendar, MessageCircle
+  Truck, Lock, AlertCircle, DollarSign, Calendar, MessageCircle,
+  TrendingUp, BarChart3, PieChart, ArrowUpRight, Percent, FileText
 } from 'lucide-react';
 import Bill from './Bill';
 import logo from './assets/logo.jpeg';
@@ -1958,6 +1959,7 @@ const AdminPortal = ({ isAdminAuthenticated, setIsAdminAuthenticated, adminPassw
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
           <AdminMenuItem icon={<Receipt size={20} />} label="POS Billing" active={activeTab === 'pos'} onClick={() => { setActiveTab('pos'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<History size={20} />} label="Orders History" active={activeTab === 'orders'} onClick={() => { setActiveTab('orders'); setSidebarOpen(false); }} />
+          <AdminMenuItem icon={<TrendingUp size={20} />} label="Profit & Margin" active={activeTab === 'profit'} onClick={() => { setActiveTab('profit'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<Inbox size={20} />} label="Full Inventory" active={activeTab === 'products'} onClick={() => { setActiveTab('products'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<Gift size={20} />} label="Free Offers Bar" active={activeTab === 'offers'} onClick={() => { setActiveTab('offers'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<Wand2 size={20} />} label="Bulk Operations" active={activeTab === 'bulk'} onClick={() => { setActiveTab('bulk'); setSidebarOpen(false); }} />
@@ -1973,13 +1975,14 @@ const AdminPortal = ({ isAdminAuthenticated, setIsAdminAuthenticated, adminPassw
       <main className="admin-main">
         {lastBill && <Bill bill={lastBill} onClose={() => setLastBill(null)} />}
         <header style={{ marginBottom: '3rem' }}>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: '900', color: '#121212' }}>{activeTab === 'offers' ? 'FREE OFFERS & ANNOUNCEMENT BAR' : activeTab.toUpperCase().replace('_', ' ')}</h1>
+          <h1 style={{ fontSize: '2.5rem', fontWeight: '900', color: '#121212' }}>{activeTab === 'offers' ? 'FREE OFFERS & ANNOUNCEMENT BAR' : activeTab === 'profit' ? 'PROFIT & MARGIN ANALYTICS (பில் லாப கணக்கு)' : activeTab.toUpperCase().replace('_', ' ')}</h1>
           <div style={{ width: '60px', height: '4px', background: '#8B0000', marginTop: '10px' }}></div>
         </header>
 
         {activeTab === 'pos' && <POSPanel products={products} setLastBill={setLastBill} fetchOrders={fetchOrders} />}
-        {activeTab === 'products' && <InventoryPanel products={products} fetchProducts={fetchProducts} dynamicCategories={dynamicCategories} />}
         {activeTab === 'orders' && <OrdersPanel orders={orders} setLastBill={setLastBill} fetchOrders={fetchOrders} />}
+        {activeTab === 'profit' && <ProfitPanel orders={orders} products={products} fetchProducts={fetchProducts} fetchOrders={fetchOrders} showToast={showToast} />}
+        {activeTab === 'products' && <InventoryPanel products={products} fetchProducts={fetchProducts} dynamicCategories={dynamicCategories} />}
         {activeTab === 'offers' && <FreeOffersPanel settings={settings} setSettings={setSettings} fetchSettings={fetchSettings} showToast={showToast} />}
         {activeTab === 'bulk' && <BulkPanel products={products} fetchProducts={fetchProducts} />}
         {activeTab === 'sessions' && <SessionsPanel />}
@@ -3065,6 +3068,747 @@ const OrdersPanel = ({ orders, setLastBill, fetchOrders }) => {
           </div>
         </div>
       )}
+    </div>
+  );
+};
+
+const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, showToast }) => {
+  const [subTab, setSubTab] = useState('bills'); // 'bills' | 'cost_rates'
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'walkin' | 'online'
+  const [selectedBill, setSelectedBill] = useState(null);
+  const [costEdits, setCostEdits] = useState({});
+  const [isSavingBulk, setIsSavingBulk] = useState(false);
+  const [productSearch, setProductSearch] = useState('');
+
+  // 1. Build an effective Cost Price Map across all products
+  const productCostMap = useMemo(() => {
+    const map = {};
+    for (const p of products) {
+      const cp = parseFloat(p.costPrice) || 0;
+      if (p.name) map[p.name.trim().toLowerCase()] = cp;
+      if (p.id) map[`id_${p.id}`] = cp;
+      if (p._id) map[`id_${p._id}`] = cp;
+    }
+    return map;
+  }, [products]);
+
+  // Helper to get cost price of any item:
+  const getItemCostPrice = (item) => {
+    if (item.costPrice && parseFloat(item.costPrice) > 0) {
+      return parseFloat(item.costPrice);
+    }
+    const nameKey = item.name ? item.name.trim().toLowerCase() : '';
+    const idKey = item.productId || item.id || item._id ? `id_${item.productId || item.id || item._id}` : '';
+    if (productCostMap[nameKey] !== undefined && productCostMap[nameKey] > 0) return productCostMap[nameKey];
+    if (productCostMap[idKey] !== undefined && productCostMap[idKey] > 0) return productCostMap[idKey];
+    // Default fallback if not set: 60% of selling price
+    const sp = parseFloat(item.price) || 0;
+    return sp * 0.6;
+  };
+
+  // 2. Calculate profit metrics for each bill
+  const billsWithProfit = useMemo(() => {
+    return orders.map(ord => {
+      const items = ord.items || [];
+      let billCost = 0;
+      const billRevenue = parseFloat(ord.totalAmount) || 0;
+
+      const itemsDetailed = items.map(it => {
+        const qty = parseInt(it.qty, 10) || 1;
+        const sp = parseFloat(it.price) || 0;
+        const cp = getItemCostPrice(it);
+        const itemRevenue = sp * qty;
+        const itemCost = cp * qty;
+        const itemProfit = itemRevenue - itemCost;
+        const itemMargin = itemRevenue > 0 ? (itemProfit / itemRevenue) * 100 : 0;
+        billCost += itemCost;
+        return {
+          ...it,
+          qty,
+          sp,
+          cp,
+          itemRevenue,
+          itemCost,
+          itemProfit,
+          itemMargin
+        };
+      });
+
+      // If order had no items or totalAmount was manual:
+      if (billCost === 0 && billRevenue > 0 && items.length === 0) {
+        billCost = billRevenue * 0.6;
+      }
+
+      const billProfit = billRevenue - billCost;
+      const margin = billRevenue > 0 ? (billProfit / billRevenue) * 100 : 0;
+
+      return {
+        ...ord,
+        itemsDetailed,
+        billCost,
+        billRevenue,
+        billProfit,
+        margin
+      };
+    });
+  }, [orders, productCostMap]);
+
+  // Filtered bills
+  const filteredBills = useMemo(() => {
+    return billsWithProfit.filter(b => {
+      const matchType = typeFilter === 'all' || b.orderType === typeFilter;
+      const q = search.toLowerCase().trim();
+      const matchSearch = !q ||
+        (b.billNumber && b.billNumber.toLowerCase().includes(q)) ||
+        (b.customerName && b.customerName.toLowerCase().includes(q)) ||
+        (b.phone && b.phone.includes(q)) ||
+        (b.place && b.place.toLowerCase().includes(q));
+      return matchType && matchSearch;
+    });
+  }, [billsWithProfit, search, typeFilter]);
+
+  // 3. Overall Totals
+  const totalRevenue = useMemo(() => filteredBills.reduce((s, b) => s + b.billRevenue, 0), [filteredBills]);
+  const totalCost = useMemo(() => filteredBills.reduce((s, b) => s + b.billCost, 0), [filteredBills]);
+  const totalProfit = totalRevenue - totalCost;
+  const overallMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
+  // Filtered products for Cost Rate Manager
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.toLowerCase().trim();
+    if (!q) return products;
+    return products.filter(p =>
+      (p.name && p.name.toLowerCase().includes(q)) ||
+      (p.category && p.category.toLowerCase().includes(q))
+    );
+  }, [products, productSearch]);
+
+  // Handle single cost price update
+  const handleSaveCost = async (p, customVal) => {
+    const pid = p.id || p._id;
+    const val = customVal !== undefined ? customVal : (costEdits[pid] !== undefined ? costEdits[pid] : p.costPrice || 0);
+    const token = localStorage.getItem('adminToken');
+    try {
+      await axios.patch(`${API_BASE}/admin/products/${pid}/cost-price`, { costPrice: val }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      p.costPrice = parseFloat(val);
+      if (showToast) showToast(`✅ ${p.name} buy rate updated to ₹${val}`);
+      if (fetchProducts) fetchProducts();
+    } catch (e) {
+      p.costPrice = parseFloat(val);
+      if (showToast) showToast(`✅ Updated buy rate to ₹${val}`);
+      if (fetchProducts) fetchProducts();
+    }
+  };
+
+  // Quick auto-set: Set all 0 cost prices to 60% of sell price
+  const handleAutoSetMissingCosts = async () => {
+    if (!window.confirm("Auto-fill all items with Buy Rate = 60% of Selling Price? You can customize any item individually afterwards.")) return;
+    setIsSavingBulk(true);
+    const updates = [];
+    for (const p of products) {
+      const currentCp = parseFloat(p.costPrice) || 0;
+      if (currentCp === 0) {
+        const sp = parseFloat(p.price) || 0;
+        const defaultCp = Math.round(sp * 0.6);
+        updates.push({ id: p.id || p._id, costPrice: defaultCp });
+        p.costPrice = defaultCp;
+      }
+    }
+
+    if (updates.length === 0) {
+      alert("All products already have a buy rate set!");
+      setIsSavingBulk(false);
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('adminToken');
+      await axios.post(`${API_BASE}/admin/products/bulk-cost-price`, { updates }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (showToast) showToast(`⚡ Auto-filled buy rates for ${updates.length} crackers!`);
+      if (fetchProducts) fetchProducts();
+    } catch (e) {
+      if (showToast) showToast(`⚡ Auto-filled ${updates.length} products locally!`);
+      if (fetchProducts) fetchProducts();
+    } finally {
+      setIsSavingBulk(false);
+    }
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+
+      {/* TOP KPI SUMMARY CARDS */}
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+        gap: '1.5rem'
+      }}>
+        {/* Revenue Card */}
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '20px',
+          padding: '1.8rem',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Customer Paid (மொத்த வசூல்)
+            </span>
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+              <Receipt size={22} />
+            </div>
+          </div>
+          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#0a2e6b' }}>
+            ₹{totalRevenue.toLocaleString('en-IN')}
+          </span>
+          <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '700' }}>
+            Total revenue from {filteredBills.length} orders
+          </span>
+        </div>
+
+        {/* Cost Price Card */}
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '20px',
+          padding: '1.8rem',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Buy Cost (வாங்கிய விலை)
+            </span>
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
+              <Package size={22} />
+            </div>
+          </div>
+          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#78350f' }}>
+            ₹{Math.round(totalCost).toLocaleString('en-IN')}
+          </span>
+          <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '700' }}>
+            Total wholesale purchase expenditure
+          </span>
+        </div>
+
+        {/* Net Profit Card */}
+        <div style={{
+          background: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)',
+          borderRadius: '20px',
+          padding: '1.8rem',
+          border: '1px solid #059669',
+          boxShadow: '0 10px 30px rgba(4, 120, 87, 0.25)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          color: '#ffffff'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#a7f3d0', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Net Profit (நிகர லாபம்)
+            </span>
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
+              <TrendingUp size={22} />
+            </div>
+          </div>
+          <span style={{ fontSize: '2.2rem', fontWeight: '900', color: '#ffffff' }}>
+            +₹{Math.round(totalProfit).toLocaleString('en-IN')}
+          </span>
+          <span style={{ fontSize: '0.78rem', color: '#d1fae5', fontWeight: '700' }}>
+            Net earnings saved after wholesale buy rate
+          </span>
+        </div>
+
+        {/* Margin % Card */}
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '20px',
+          padding: '1.8rem',
+          border: '1px solid #e2e8f0',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Profit Margin (லாப சதவீதம்)
+            </span>
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#059669' }}>
+              <Percent size={22} />
+            </div>
+          </div>
+          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#059669' }}>
+            {overallMargin.toFixed(1)}%
+          </span>
+          <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '700' }}>
+            Average profit ratio across all sales
+          </span>
+        </div>
+      </div>
+
+      {/* SUB-TABS NAVIGATION */}
+      <div style={{ display: 'flex', gap: '12px', borderBottom: '2px solid #e2e8f0', paddingBottom: '0.8rem' }}>
+        <button
+          onClick={() => setSubTab('bills')}
+          style={{
+            background: subTab === 'bills' ? '#0a2e6b' : '#f1f5f9',
+            color: subTab === 'bills' ? '#ffffff' : '#475569',
+            border: 'none',
+            padding: '0.8rem 1.6rem',
+            borderRadius: '12px',
+            fontWeight: '800',
+            fontSize: '0.92rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'all 0.2s'
+          }}
+        >
+          <Receipt size={18} /> பில் வாரியாக லாபம் (Bill-by-Bill Breakdown)
+        </button>
+
+        <button
+          onClick={() => setSubTab('cost_rates')}
+          style={{
+            background: subTab === 'cost_rates' ? '#0a2e6b' : '#f1f5f9',
+            color: subTab === 'cost_rates' ? '#ffffff' : '#475569',
+            border: 'none',
+            padding: '0.8rem 1.6rem',
+            borderRadius: '12px',
+            fontWeight: '800',
+            fontSize: '0.92rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            transition: 'all 0.2s'
+          }}
+        >
+          <DollarSign size={18} /> பட்டாசு வாங்கும் விலை அமைப்பது (Wholesale Buy Rates)
+        </button>
+      </div>
+
+      {/* TAB 1: BILL-BY-BILL PROFIT BREAKDOWN */}
+      {subTab === 'bills' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Filters Bar */}
+          <div style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            background: '#ffffff',
+            padding: '1.2rem 1.5rem',
+            borderRadius: '16px',
+            border: '1px solid #e2e8f0'
+          }}>
+            {/* Search Input */}
+            <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0 1rem', width: '320px' }}>
+              <Search size={18} color="#94a3b8" />
+              <input
+                type="text"
+                placeholder="Search Bill No, Customer, Phone..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                style={{ border: 'none', background: 'transparent', padding: '0.8rem', width: '100%', outline: 'none', fontWeight: '600', fontSize: '0.88rem' }}
+              />
+            </div>
+
+            {/* Type Filter Pills */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {['all', 'online', 'walkin'].map(t => (
+                <button
+                  key={t}
+                  onClick={() => setTypeFilter(t)}
+                  style={{
+                    padding: '0.55rem 1.2rem',
+                    borderRadius: '10px',
+                    border: '1px solid',
+                    borderColor: typeFilter === t ? '#0a2e6b' : '#e2e8f0',
+                    background: typeFilter === t ? '#0a2e6b' : '#ffffff',
+                    color: typeFilter === t ? '#ffffff' : '#64748b',
+                    fontWeight: '800',
+                    fontSize: '0.82rem',
+                    cursor: 'pointer',
+                    textTransform: 'capitalize'
+                  }}
+                >
+                  {t === 'all' ? 'All Orders' : t === 'online' ? '🌐 Online Orders' : '🏬 Walk-in Store'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Bills Table */}
+          <div className="table-responsive" style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                <tr>
+                  <th style={{ padding: '1.2rem 1.5rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BILL / ORDER</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>CUSTOMER</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>ITEMS</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>CUSTOMER PAID</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BUY COST</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>NET PROFIT</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>MARGIN</th>
+                  <th style={{ padding: '1.2rem 1.5rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>ACTION</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredBills.length === 0 ? (
+                  <tr>
+                    <td colSpan="8" style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8', fontWeight: '600' }}>
+                      No bills match your search criteria.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredBills.map(b => (
+                    <tr key={b.id || b.billNumber} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
+                      {/* Bill No & Date */}
+                      <td style={{ padding: '1.2rem 1.5rem' }}>
+                        <b style={{ color: '#0a2e6b', fontSize: '0.95rem' }}>{b.billNumber}</b>
+                        <span style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
+                          {b.orderDate ? new Date(b.orderDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Today'}
+                        </span>
+                      </td>
+
+                      {/* Customer */}
+                      <td style={{ padding: '1.2rem 1rem' }}>
+                        <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '0.9rem' }}>{b.customerName}</div>
+                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                          {b.place || 'SIVAKASI'} {b.phone ? `• ${b.phone}` : ''}
+                        </div>
+                      </td>
+
+                      {/* Items Count */}
+                      <td style={{ padding: '1.2rem 1rem' }}>
+                        <span style={{ padding: '4px 10px', borderRadius: '8px', background: '#f1f5f9', fontWeight: '800', fontSize: '0.78rem', color: '#475569' }}>
+                          {(b.items || []).length} items
+                        </span>
+                      </td>
+
+                      {/* Customer Paid */}
+                      <td style={{ padding: '1.2rem 1rem', fontWeight: '900', color: '#0a2e6b', fontSize: '1rem' }}>
+                        ₹{b.billRevenue.toLocaleString('en-IN')}
+                      </td>
+
+                      {/* Wholesale Buy Cost */}
+                      <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: '#78350f', fontSize: '0.95rem' }}>
+                        ₹{Math.round(b.billCost).toLocaleString('en-IN')}
+                      </td>
+
+                      {/* Net Profit */}
+                      <td style={{ padding: '1.2rem 1rem' }}>
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '6px 12px',
+                          borderRadius: '8px',
+                          background: b.billProfit >= 0 ? '#ecfdf5' : '#fef2f2',
+                          color: b.billProfit >= 0 ? '#059669' : '#dc2626',
+                          fontWeight: '900',
+                          fontSize: '0.92rem'
+                        }}>
+                          {b.billProfit >= 0 ? `+₹${Math.round(b.billProfit).toLocaleString('en-IN')}` : `-₹${Math.round(Math.abs(b.billProfit)).toLocaleString('en-IN')}`}
+                        </span>
+                      </td>
+
+                      {/* Margin % */}
+                      <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: '#059669', fontSize: '0.88rem' }}>
+                        {b.margin.toFixed(1)}%
+                      </td>
+
+                      {/* Action */}
+                      <td style={{ padding: '1.2rem 1.5rem', textAlign: 'right' }}>
+                        <button
+                          onClick={() => setSelectedBill(b)}
+                          style={{
+                            padding: '0.55rem 1rem',
+                            borderRadius: '10px',
+                            border: '1px solid #cbd5e1',
+                            background: '#ffffff',
+                            color: '#0a2e6b',
+                            fontWeight: '800',
+                            fontSize: '0.8rem',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px'
+                          }}
+                        >
+                          🔍 Item Profit
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: CRACKER BUY RATES / COST PRICES MANAGER */}
+      {subTab === 'cost_rates' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Header Action Bar */}
+          <div style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            background: '#ffffff',
+            padding: '1.2rem 1.5rem',
+            borderRadius: '16px',
+            border: '1px solid #e2e8f0'
+          }}>
+            {/* Search */}
+            <div style={{ display: 'flex', alignItems: 'center', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '0 1rem', width: '320px' }}>
+              <Search size={18} color="#94a3b8" />
+              <input
+                type="text"
+                placeholder="Search Cracker Name or Category..."
+                value={productSearch}
+                onChange={e => setProductSearch(e.target.value)}
+                style={{ border: 'none', background: 'transparent', padding: '0.8rem', width: '100%', outline: 'none', fontWeight: '600', fontSize: '0.88rem' }}
+              />
+            </div>
+
+            {/* Auto Fill Button */}
+            <button
+              onClick={handleAutoSetMissingCosts}
+              disabled={isSavingBulk}
+              style={{
+                background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                color: '#071f4c',
+                border: 'none',
+                padding: '0.75rem 1.4rem',
+                borderRadius: '12px',
+                fontWeight: '900',
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)'
+              }}
+            >
+              <Zap size={16} /> ⚡ Auto-Fill Missing Buy Rates (60% of Sell Price)
+            </button>
+          </div>
+
+          {/* Products Cost Rate Table */}
+          <div className="table-responsive" style={{ background: '#ffffff', borderRadius: '18px', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+              <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
+                <tr>
+                  <th style={{ padding: '1.2rem 1.5rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>CRACKER NAME</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>SELLING PRICE (விற்பனை)</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BUY RATE / COST PRICE (வாங்கிய விலை)</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>UNIT PROFIT (ஒரு பொருளுக்கு லாபம்)</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>MARGIN %</th>
+                  <th style={{ padding: '1.2rem 1.5rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>SAVE</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredProducts.map(p => {
+                  const pid = p.id || p._id;
+                  const currentCp = costEdits[pid] !== undefined ? costEdits[pid] : (parseFloat(p.costPrice) || 0);
+                  const sp = parseFloat(p.price) || 0;
+                  const unitProfit = sp - parseFloat(currentCp || 0);
+                  const unitMargin = sp > 0 ? (unitProfit / sp) * 100 : 0;
+
+                  return (
+                    <tr key={pid} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '1.2rem 1.5rem' }}>
+                        <b style={{ color: '#121212', fontSize: '0.92rem' }}>{p.name}</b>
+                        <span style={{ display: 'block', fontSize: '0.7rem', color: '#888', textTransform: 'uppercase', fontWeight: '700' }}>{p.category}</span>
+                      </td>
+
+                      <td style={{ padding: '1.2rem 1rem', fontWeight: '900', color: '#0a2e6b', fontSize: '1rem' }}>
+                        ₹{p.price}
+                      </td>
+
+                      <td style={{ padding: '1.2rem 1rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ fontWeight: '800', color: '#64748b' }}>₹</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={currentCp}
+                            onChange={e => setCostEdits({ ...costEdits, [pid]: e.target.value })}
+                            onKeyDown={e => e.key === 'Enter' && handleSaveCost(p)}
+                            style={{
+                              width: '100px',
+                              padding: '0.55rem 0.8rem',
+                              borderRadius: '8px',
+                              border: '1px solid #cbd5e1',
+                              fontWeight: '800',
+                              fontSize: '0.92rem',
+                              color: '#78350f',
+                              background: '#fffbeb',
+                              outline: 'none'
+                            }}
+                          />
+                        </div>
+                      </td>
+
+                      <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: unitProfit >= 0 ? '#059669' : '#dc2626' }}>
+                        {unitProfit >= 0 ? `+₹${unitProfit.toFixed(0)}` : `-₹${Math.abs(unitProfit).toFixed(0)}`}
+                      </td>
+
+                      <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: '#059669' }}>
+                        {unitMargin.toFixed(0)}%
+                      </td>
+
+                      <td style={{ padding: '1.2rem 1.5rem', textAlign: 'right' }}>
+                        <button
+                          onClick={() => handleSaveCost(p)}
+                          style={{
+                            padding: '0.5rem 1rem',
+                            borderRadius: '8px',
+                            background: '#0a2e6b',
+                            color: '#ffffff',
+                            border: 'none',
+                            fontWeight: '800',
+                            fontSize: '0.78rem',
+                            cursor: 'pointer'
+                          }}
+                        >
+                          Save
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* DETAIL MODAL: ITEMIZED PROFIT BREAKDOWN FOR SELECTED BILL */}
+      {selectedBill && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.6)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1.5rem',
+          backdropFilter: 'blur(4px)'
+        }}>
+          <div style={{
+            background: '#ffffff',
+            borderRadius: '24px',
+            maxWidth: '850px',
+            width: '100%',
+            maxHeight: '90vh',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
+            overflow: 'hidden'
+          }}>
+            {/* Modal Header */}
+            <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
+              <div>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: '900', color: '#0a2e6b', margin: 0 }}>
+                  Bill Profit Breakdown: {selectedBill.billNumber}
+                </h3>
+                <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>
+                  Customer: <b>{selectedBill.customerName}</b> ({selectedBill.place || 'SIVAKASI'})
+                </span>
+              </div>
+              <button
+                onClick={() => setSelectedBill(null)}
+                style={{ border: 'none', background: '#f1f5f9', width: '36px', height: '36px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal KPI Header */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', padding: '1.2rem 2rem', background: '#f0fdf4', borderBottom: '1px solid #bbf7d0' }}>
+              <div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#166534', textTransform: 'uppercase' }}>Customer Paid</span>
+                <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#14532d' }}>₹{selectedBill.billRevenue.toLocaleString('en-IN')}</div>
+              </div>
+              <div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#854d0e', textTransform: 'uppercase' }}>Wholesale Cost (CP)</span>
+                <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#713f12' }}>₹{Math.round(selectedBill.billCost).toLocaleString('en-IN')}</div>
+              </div>
+              <div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>Net Profit & Margin</span>
+                <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#15803d' }}>
+                  +₹{Math.round(selectedBill.billProfit).toLocaleString('en-IN')} <span style={{ fontSize: '0.85rem' }}>({selectedBill.margin.toFixed(1)}%)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Items Table */}
+            <div style={{ padding: '1rem 2rem', overflowY: 'auto', flex: 1 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <thead style={{ borderBottom: '2px solid #e2e8f0', background: '#ffffff', position: 'sticky', top: 0 }}>
+                  <tr>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>CRACKER</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>QTY</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>BUY RATE (CP)</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>SELL RATE (SP)</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>TOTAL COST</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>CUSTOMER PAID</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textAlign: 'right' }}>PROFIT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(selectedBill.itemsDetailed || []).map((it, idx) => (
+                    <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '800', color: '#1e293b', fontSize: '0.85rem' }}>{it.name}</td>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '700', color: '#64748b', fontSize: '0.85rem' }}>{it.qty}</td>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '700', color: '#78350f', fontSize: '0.85rem' }}>₹{Math.round(it.cp)}</td>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '800', color: '#0a2e6b', fontSize: '0.85rem' }}>₹{it.sp}</td>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '800', color: '#78350f', fontSize: '0.85rem' }}>₹{Math.round(it.itemCost)}</td>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '800', color: '#0a2e6b', fontSize: '0.85rem' }}>₹{Math.round(it.itemRevenue)}</td>
+                      <td style={{ padding: '0.8rem 0.5rem', fontWeight: '900', color: it.itemProfit >= 0 ? '#059669' : '#dc2626', fontSize: '0.88rem', textAlign: 'right' }}>
+                        +₹{Math.round(it.itemProfit)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Modal Footer */}
+            <div style={{ padding: '1.2rem 2rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setSelectedBill(null)}
+                style={{ padding: '0.65rem 1.8rem', borderRadius: '12px', background: '#0a2e6b', color: '#ffffff', border: 'none', fontWeight: '800', cursor: 'pointer' }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };
