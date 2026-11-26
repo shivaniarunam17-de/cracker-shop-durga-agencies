@@ -1771,10 +1771,6 @@ const App = () => {
                 >
                   <span>🧭</span> Live GPS Navigation
                 </a>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.74rem', color: '#94a3b8' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }}></span>
-                  <span>Direct Factory Walk-in Welcome</span>
-                </div>
               </div>
             </div>
           </div>
