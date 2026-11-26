@@ -1989,7 +1989,7 @@ const AdminPortal = ({ isAdminAuthenticated, setIsAdminAuthenticated, adminPassw
         </header>
 
         {activeTab === 'pos' && <POSPanel products={products} setLastBill={setLastBill} fetchOrders={fetchOrders} />}
-        {activeTab === 'orders' && <OrdersPanel orders={orders} setLastBill={setLastBill} fetchOrders={fetchOrders} showToast={showToast} />}
+        {activeTab === 'orders' && <OrdersPanel orders={orders} products={products} setLastBill={setLastBill} fetchOrders={fetchOrders} showToast={showToast} />}
         {activeTab === 'customers' && <CustomersPanel orders={orders} showToast={showToast} />}
         {activeTab === 'profit' && <ProfitPanel orders={orders} products={products} fetchProducts={fetchProducts} fetchOrders={fetchOrders} showToast={showToast} />}
         {activeTab === 'products' && <InventoryPanel products={products} fetchProducts={fetchProducts} dynamicCategories={dynamicCategories} />}
@@ -2581,11 +2581,458 @@ const InventoryPanel = ({ products, fetchProducts, dynamicCategories }) => {
   );
 };
 
-const OrdersPanel = ({ orders, setLastBill, fetchOrders }) => {
+// --- MODAL: MANAGE FREE GIFTS / COMPLIMENTARY CRACKERS ---
+const ManageFreebiesModal = ({ order, products = [], onClose, fetchOrders, showToast }) => {
+  // Parse existing freebies from order
+  const initialFreebies = useMemo(() => {
+    if (!order?.freebies) return [];
+    try {
+      return typeof order.freebies === 'string' ? JSON.parse(order.freebies) : order.freebies;
+    } catch (e) {
+      return [];
+    }
+  }, [order]);
+
+  const [freebies, setFreebies] = useState(Array.isArray(initialFreebies) ? initialFreebies : []);
+  const [selectedProdId, setSelectedProdId] = useState('');
+  const [giftName, setGiftName] = useState('');
+  const [giftQty, setGiftQty] = useState(1);
+  const [giftCp, setGiftCp] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  // When selecting from product dropdown
+  const handleProductSelect = (e) => {
+    const pid = e.target.value;
+    setSelectedProdId(pid);
+    if (pid === 'custom') {
+      setGiftName('');
+      setGiftCp('');
+    } else if (pid) {
+      const p = products.find(prod => String(prod.id || prod._id) === String(pid));
+      if (p) {
+        setGiftName(p.name);
+        const cp = parseFloat(p.costPrice) || Math.round((parseFloat(p.price) || 0) * 0.6);
+        setGiftCp(cp);
+      }
+    } else {
+      setGiftName('');
+      setGiftCp('');
+    }
+  };
+
+  // Add freebie to list
+  const handleAddFreebie = () => {
+    const trimmedName = (giftName || '').trim();
+    if (!trimmedName) {
+      alert('தயவுசெய்து இலவச பட்டாசு பெயரை உள்ளிடவும் (Please select or type a freebie cracker name)');
+      return;
+    }
+    const qty = parseInt(giftQty, 10) || 1;
+    if (qty <= 0) {
+      alert('எண்ணிக்கை 1 அல்லது அதற்கு மேல் இருக்க வேண்டும் (Quantity must be at least 1)');
+      return;
+    }
+    const cp = parseFloat(giftCp) || 0;
+
+    setFreebies(prev => [
+      ...prev,
+      {
+        name: trimmedName,
+        qty,
+        cp,
+        productId: selectedProdId && selectedProdId !== 'custom' ? selectedProdId : null
+      }
+    ]);
+
+    // Reset input fields
+    setSelectedProdId('');
+    setGiftName('');
+    setGiftQty(1);
+    setGiftCp('');
+  };
+
+  // Remove freebie
+  const handleRemoveFreebie = (idx) => {
+    setFreebies(prev => prev.filter((_, i) => i !== idx));
+  };
+
+  // Calculate total freebies wholesale cost
+  const totalFreebiesCost = useMemo(() => {
+    return freebies.reduce((sum, f) => sum + ((parseFloat(f.cp) || 0) * (parseInt(f.qty, 10) || 1)), 0);
+  }, [freebies]);
+
+  // Save to backend
+  const handleSave = async () => {
+    setIsSaving(true);
+    const oid = order.id || order._id;
+    const token = localStorage.getItem('adminToken');
+    try {
+      await axios.patch(`${API_BASE}/admin/orders/${oid}/freebies`, { freebies }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+
+      // Update localDemoOrders if applicable
+      try {
+        const local = JSON.parse(localStorage.getItem('localDemoOrders') || '[]');
+        const updated = local.map(o => (o.id === oid || o.billNumber === order.billNumber) ? { ...o, freebies } : o);
+        localStorage.setItem('localDemoOrders', JSON.stringify(updated));
+      } catch (e) { }
+
+      order.freebies = freebies;
+      if (showToast) showToast(`🎁 Free gifts updated for Bill #${order.billNumber}! Cost: ₹${totalFreebiesCost}`);
+      if (fetchOrders) fetchOrders();
+      onClose();
+    } catch (err) {
+      // Local fallback
+      try {
+        const local = JSON.parse(localStorage.getItem('localDemoOrders') || '[]');
+        const updated = local.map(o => (o.id === oid || o.billNumber === order.billNumber) ? { ...o, freebies } : o);
+        localStorage.setItem('localDemoOrders', JSON.stringify(updated));
+      } catch (e) { }
+
+      order.freebies = freebies;
+      if (showToast) showToast(`🎁 Free gifts updated for Bill #${order.billNumber}! Cost: ₹${totalFreebiesCost}`);
+      if (fetchOrders) fetchOrders();
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div style={{
+      position: 'fixed',
+      inset: 0,
+      background: 'rgba(0,0,0,0.65)',
+      zIndex: 10001,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '1.2rem',
+      backdropFilter: 'blur(4px)'
+    }}>
+      <div style={{
+        background: '#ffffff',
+        borderRadius: '24px',
+        maxWidth: '650px',
+        width: '100%',
+        maxHeight: '90vh',
+        display: 'flex',
+        flexDirection: 'column',
+        boxShadow: '0 25px 60px rgba(0,0,0,0.3)',
+        overflow: 'hidden'
+      }}>
+        {/* Header */}
+        <div style={{
+          padding: '1.4rem 1.8rem',
+          borderBottom: '1px solid #e2e8f0',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          background: 'linear-gradient(135deg, #0a2e6b 0%, #0d3b82 100%)',
+          color: '#ffffff'
+        }}>
+          <div>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: '900', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              🎁 Complimentary Gifts / Freebies (இலவச பட்டாசுகள்)
+            </h3>
+            <span style={{ fontSize: '0.82rem', color: '#cbd5e1', fontWeight: '600', marginTop: '3px', display: 'block' }}>
+              Bill: <b>#{order.billNumber || order.id}</b> • Customer: <b>{order.customerName}</b>
+            </span>
+          </div>
+          <button
+            onClick={onClose}
+            style={{ border: 'none', background: 'rgba(255,255,255,0.15)', color: '#ffffff', width: '36px', height: '36px', borderRadius: '50%', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div style={{ padding: '1.5rem 1.8rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+          
+          {/* Notice Card */}
+          <div style={{
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: '14px',
+            padding: '0.9rem 1.1rem',
+            display: 'flex',
+            gap: '10px',
+            alignItems: 'flex-start'
+          }}>
+            <span style={{ fontSize: '1.2rem' }}>💡</span>
+            <div style={{ fontSize: '0.8rem', color: '#92400e', lineHeight: 1.5 }}>
+              <b>லாப கணக்கீடு விதி (Profit Deduction Rule):</b> வாடிக்கையாளருக்கு இலவசமாக கொடுக்கப்படும் பட்டாசுகளின் வாங்கிய விலை (Wholesale Buy Rate / CP), இந்த பில்லின் உண்மை லாபத்தில் (Realized Profit) இருந்து தானாக கழிக்கப்படும் (Deducted).
+            </div>
+          </div>
+
+          {/* Add New Freebie Form */}
+          <div style={{
+            background: '#f8fafc',
+            border: '1.5px dashed #cbd5e1',
+            borderRadius: '16px',
+            padding: '1.2rem',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.8rem'
+          }}>
+            <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#0a2e6b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              + புதிய இலவச பட்டாசு சேர்க்க (Add Free Gift Item)
+            </span>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1.2fr', gap: '10px' }}>
+              {/* Product Dropdown */}
+              <div>
+                <label style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', display: 'block', marginBottom: '4px' }}>
+                  SELECT CRACKER / பரிசு பொருள்
+                </label>
+                <select
+                  value={selectedProdId}
+                  onChange={handleProductSelect}
+                  style={{
+                    width: '100%',
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    border: '1.5px solid #cbd5e1',
+                    background: '#ffffff',
+                    fontWeight: '700',
+                    fontSize: '0.85rem',
+                    color: '#1e293b',
+                    outline: 'none'
+                  }}
+                >
+                  <option value="">-- கடை பட்டாசில் இருந்து தேர்வு செய்க --</option>
+                  {products.map(p => (
+                    <option key={p.id || p._id} value={p.id || p._id}>
+                      {p.name} (Sell: ₹{p.price} | Buy CP: ₹{p.costPrice || Math.round((parseFloat(p.price) || 0) * 0.6)})
+                    </option>
+                  ))}
+                  <option value="custom">✏️ Custom Freebie (வேறு பரிசு பொருள்)</option>
+                </select>
+              </div>
+
+              {/* Qty */}
+              <div>
+                <label style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', display: 'block', marginBottom: '4px' }}>
+                  COUNT / QTY
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={giftQty}
+                  onChange={e => setGiftQty(e.target.value)}
+                  placeholder="Qty"
+                  style={{
+                    width: '100%',
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    border: '1.5px solid #cbd5e1',
+                    background: '#ffffff',
+                    fontWeight: '800',
+                    fontSize: '0.88rem',
+                    color: '#0a2e6b',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              {/* Wholesale Buy Rate (CP) */}
+              <div>
+                <label style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', display: 'block', marginBottom: '4px' }}>
+                  BUY RATE (CP ₹)
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: '10px', padding: '0 8px' }}>
+                  <span style={{ fontWeight: '800', color: '#78350f', fontSize: '0.82rem' }}>₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={giftCp}
+                    onChange={e => setGiftCp(e.target.value)}
+                    placeholder="Buy CP"
+                    style={{
+                      width: '100%',
+                      border: 'none',
+                      background: 'transparent',
+                      padding: '0.65rem 0.4rem',
+                      fontWeight: '800',
+                      fontSize: '0.88rem',
+                      color: '#78350f',
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* If Custom was selected, allow typing custom name */}
+            {selectedProdId === 'custom' && (
+              <div>
+                <label style={{ fontSize: '0.72rem', fontWeight: '700', color: '#64748b', display: 'block', marginBottom: '4px' }}>
+                  பரிசு பட்டாசு பெயர் (Custom Freebie Name)
+                </label>
+                <input
+                  type="text"
+                  value={giftName}
+                  onChange={e => setGiftName(e.target.value)}
+                  placeholder="e.g. 10cm Electric Sparklers, Gift Box, Matchbox..."
+                  style={{
+                    width: '100%',
+                    padding: '0.65rem 0.8rem',
+                    borderRadius: '10px',
+                    border: '1.5px solid #cbd5e1',
+                    background: '#ffffff',
+                    fontWeight: '700',
+                    fontSize: '0.85rem',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+              <button
+                onClick={handleAddFreebie}
+                style={{
+                  background: '#0a2e6b',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '0.55rem 1.2rem',
+                  borderRadius: '10px',
+                  fontWeight: '800',
+                  fontSize: '0.82rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                + Add to List
+              </button>
+            </div>
+          </div>
+
+          {/* Existing Freebies List */}
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: '800', color: '#475569', textTransform: 'uppercase' }}>
+                இலவச பட்டியல் (Given Freebies): {freebies.length} item(s)
+              </span>
+              <span style={{ fontSize: '0.82rem', fontWeight: '900', color: '#78350f' }}>
+                Total Freebies Buy Cost: ₹{totalFreebiesCost.toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            {freebies.length === 0 ? (
+              <div style={{
+                padding: '1.8rem',
+                textAlign: 'center',
+                background: '#f8fafc',
+                borderRadius: '14px',
+                border: '1px solid #e2e8f0',
+                color: '#94a3b8',
+                fontSize: '0.85rem',
+                fontWeight: '600'
+              }}>
+                🎁 No free gifts recorded for this bill yet.
+              </div>
+            ) : (
+              <div style={{ border: '1px solid #e2e8f0', borderRadius: '14px', overflow: 'hidden' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                  <thead style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+                    <tr>
+                      <th style={{ padding: '0.7rem 1rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>FREE CRACKER</th>
+                      <th style={{ padding: '0.7rem 0.8rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>QTY</th>
+                      <th style={{ padding: '0.7rem 0.8rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>BUY RATE (CP)</th>
+                      <th style={{ padding: '0.7rem 0.8rem', fontSize: '0.72rem', fontWeight: '800', color: '#78350f' }}>TOTAL COST</th>
+                      <th style={{ padding: '0.7rem 0.8rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textAlign: 'right' }}>REMOVE</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {freebies.map((f, idx) => {
+                      const lineCost = (parseFloat(f.cp) || 0) * (parseInt(f.qty, 10) || 1);
+                      return (
+                        <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
+                          <td style={{ padding: '0.7rem 1rem', fontWeight: '800', color: '#1e293b', fontSize: '0.85rem' }}>
+                            🎁 {f.name}
+                          </td>
+                          <td style={{ padding: '0.7rem 0.8rem', fontWeight: '700', color: '#0a2e6b', fontSize: '0.85rem' }}>
+                            {f.qty}
+                          </td>
+                          <td style={{ padding: '0.7rem 0.8rem', fontWeight: '700', color: '#78350f', fontSize: '0.85rem' }}>
+                            ₹{f.cp}
+                          </td>
+                          <td style={{ padding: '0.7rem 0.8rem', fontWeight: '900', color: '#dc2626', fontSize: '0.88rem' }}>
+                            -₹{lineCost.toLocaleString('en-IN')}
+                          </td>
+                          <td style={{ padding: '0.7rem 0.8rem', textAlign: 'right' }}>
+                            <button
+                              onClick={() => handleRemoveFreebie(idx)}
+                              style={{ border: 'none', background: '#fee2e2', color: '#dc2626', borderRadius: '6px', padding: '3px 8px', cursor: 'pointer', fontWeight: '800', fontSize: '0.75rem' }}
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+        </div>
+
+        {/* Footer */}
+        <div style={{
+          padding: '1.2rem 1.8rem',
+          borderTop: '1px solid #e2e8f0',
+          background: '#f8fafc',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}>
+          <button
+            onClick={onClose}
+            style={{ padding: '0.65rem 1.4rem', borderRadius: '12px', background: '#ffffff', border: '1px solid #cbd5e1', color: '#475569', fontWeight: '700', cursor: 'pointer' }}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={isSaving}
+            style={{
+              padding: '0.65rem 1.8rem',
+              borderRadius: '12px',
+              background: 'linear-gradient(135deg, #059669 0%, #047857 100%)',
+              color: '#ffffff',
+              border: 'none',
+              fontWeight: '900',
+              fontSize: '0.9rem',
+              cursor: 'pointer',
+              boxShadow: '0 4px 15px rgba(5, 150, 105, 0.25)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+          >
+            {isSaving ? 'Saving...' : '💾 Save Free Gifts'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const OrdersPanel = ({ orders, products = [], setLastBill, fetchOrders, showToast }) => {
   const [filter, setFilter] = useState('all');
   const [expandedId, setExpandedId] = useState(null);
   const [statusEdits, setStatusEdits] = useState({});
   const [waSending, setWaSending] = useState({});
+  const [freebiesModalOrder, setFreebiesModalOrder] = useState(null);
 
   // Tax Invoice Generation Modal State
   const [invoiceModalOrder, setInvoiceModalOrder] = useState(null);
@@ -2862,6 +3309,21 @@ const OrdersPanel = ({ orders, setLastBill, fetchOrders }) => {
                   )}
                 </div>
 
+                {/* Free Gifts Badge */}
+                {(() => {
+                  try {
+                    const fList = typeof o.freebies === 'string' ? JSON.parse(o.freebies || '[]') : o.freebies;
+                    if (fList && fList.length > 0) {
+                      return (
+                        <span style={{ background: '#fff7ed', color: '#c2410c', border: '1px solid #fed7aa', padding: '4px 10px', borderRadius: '12px', fontSize: '0.72rem', fontWeight: '800', flex: '0 0 auto', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                          🎁 {fList.length} Free Gift{fList.length > 1 ? 's' : ''}
+                        </span>
+                      );
+                    }
+                  } catch (e) { }
+                  return null;
+                })()}
+
                 <div style={{ fontWeight: '900', color: '#8B0000', fontSize: '1.1rem', flex: '0 0 auto' }}>₹{o.totalAmount}</div>
                 <span style={{ background: `${getStatusColor(o.orderStatus || 'Pending Payment')}22`, color: getStatusColor(o.orderStatus || 'Pending Payment'), padding: '4px 12px', borderRadius: '20px', fontSize: '0.7rem', fontWeight: '800', flex: '0 0 auto' }}>
                   {o.orderStatus || 'Pending Payment'}
@@ -2956,6 +3418,31 @@ const OrdersPanel = ({ orders, setLastBill, fetchOrders }) => {
                         📄 Generate Tax Invoice
                       </button>
                     )}
+
+                    {/* Free Gifts Management Button */}
+                    <button
+                      onClick={() => setFreebiesModalOrder(o)}
+                      style={{
+                        background: '#fff7ed',
+                        color: '#c2410c',
+                        border: '1.5px solid #fed7aa',
+                        borderRadius: '10px',
+                        padding: '0.6rem 1.3rem',
+                        fontSize: '0.85rem',
+                        fontWeight: '800',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px'
+                      }}
+                    >
+                      🎁 Free Gifts {(() => {
+                        try {
+                          const fList = typeof o.freebies === 'string' ? JSON.parse(o.freebies || '[]') : o.freebies;
+                          return fList && fList.length > 0 ? `(${fList.length})` : '';
+                        } catch (e) { return ''; }
+                      })()}
+                    </button>
 
                     {getSmartActions(o)}
 
@@ -3133,6 +3620,17 @@ const OrdersPanel = ({ orders, setLastBill, fetchOrders }) => {
           </div>
         </div>
       )}
+
+      {/* MODAL: MANAGE FREE GIFTS / COMPLIMENTARY CRACKERS */}
+      {freebiesModalOrder && (
+        <ManageFreebiesModal
+          order={freebiesModalOrder}
+          products={products}
+          onClose={() => setFreebiesModalOrder(null)}
+          fetchOrders={fetchOrders}
+          showToast={showToast}
+        />
+      )}
     </div>
   );
 };
@@ -3146,6 +3644,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
   const [paidEdits, setPaidEdits] = useState({});
   const [isSavingBulk, setIsSavingBulk] = useState(false);
   const [productSearch, setProductSearch] = useState('');
+  const [freebiesModalOrder, setFreebiesModalOrder] = useState(null);
 
   // 1. Build an effective Cost Price Map across all products
   const productCostMap = useMemo(() => {
@@ -3177,7 +3676,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
   const billsWithProfit = useMemo(() => {
     return orders.map(ord => {
       const items = ord.items || [];
-      let billCost = 0;
+      let itemsCost = 0;
       const billTotal = parseFloat(ord.totalAmount) || 0;
 
       // User constraint: Calculation MUST be strictly based on actual entered paidAmount!
@@ -3193,7 +3692,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
         const itemCost = cp * qty;
         const itemProfit = itemRevenue - itemCost;
         const itemMargin = itemRevenue > 0 ? (itemProfit / itemRevenue) * 100 : 0;
-        billCost += itemCost;
+        itemsCost += itemCost;
         return {
           ...it,
           qty,
@@ -3206,18 +3705,44 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
         };
       });
 
-      // If order had no items or totalAmount was manual:
-      if (billCost === 0 && billTotal > 0 && items.length === 0) {
-        billCost = billTotal * 0.6;
+      // Parse Freebies & compute freebies wholesale cost
+      let freebiesList = [];
+      let freebiesCost = 0;
+      if (ord.freebies) {
+        try {
+          freebiesList = typeof ord.freebies === 'string' ? JSON.parse(ord.freebies) : ord.freebies;
+          if (Array.isArray(freebiesList)) {
+            freebiesList.forEach(f => {
+              const fQty = parseInt(f.qty, 10) || 1;
+              let fCp = parseFloat(f.cp);
+              if (isNaN(fCp) || fCp <= 0) {
+                const nameKey = f.name ? f.name.trim().toLowerCase() : '';
+                fCp = productCostMap[nameKey] || (f.productId ? productCostMap[`id_${f.productId}`] : 0) || 0;
+              }
+              freebiesCost += (fCp * fQty);
+            });
+          }
+        } catch (e) { }
       }
 
-      // Realized Profit = Actual Paid - Wholesale Cost
+      // If order had no items or totalAmount was manual:
+      if (itemsCost === 0 && billTotal > 0 && items.length === 0) {
+        itemsCost = billTotal * 0.6;
+      }
+
+      // Total Wholesale Cost = Ordered Items Cost + Freebies Wholesale Cost
+      const billCost = itemsCost + freebiesCost;
+
+      // Realized Profit = Actual Paid - Total Cost (Items + Freebies)
       const billProfit = hasPaid ? (actualPaid - billCost) : 0;
       const margin = actualPaid > 0 ? (billProfit / actualPaid) * 100 : 0;
 
       return {
         ...ord,
         itemsDetailed,
+        freebies: freebiesList,
+        freebiesCost,
+        itemsCost,
         billTotal,
         hasPaid,
         actualPaid,
@@ -3794,26 +4319,33 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
 
                         {/* Wholesale Buy Cost with Direct Edit Button */}
                         <td style={{ padding: '1.2rem 1rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span style={{ fontWeight: '800', color: '#78350f', fontSize: '0.92rem' }}>
-                              ₹{Math.round(b.billCost).toLocaleString('en-IN')}
-                            </span>
-                            <button
-                              onClick={() => setSelectedBill(b)}
-                              title="Edit cracker buy rates for this bill"
-                              style={{
-                                padding: '3px 6px',
-                                borderRadius: '6px',
-                                border: '1px solid #fde68a',
-                                background: '#fef3c7',
-                                color: '#92400e',
-                                fontSize: '0.68rem',
-                                fontWeight: '800',
-                                cursor: 'pointer'
-                              }}
-                            >
-                              ✏️ Edit
-                            </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ fontWeight: '800', color: '#78350f', fontSize: '0.92rem' }}>
+                                ₹{Math.round(b.billCost).toLocaleString('en-IN')}
+                              </span>
+                              <button
+                                onClick={() => setSelectedBill(b)}
+                                title="Edit cracker buy rates for this bill"
+                                style={{
+                                  padding: '3px 6px',
+                                  borderRadius: '6px',
+                                  border: '1px solid #fde68a',
+                                  background: '#fef3c7',
+                                  color: '#92400e',
+                                  fontSize: '0.68rem',
+                                  fontWeight: '800',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                ✏️ Edit
+                              </button>
+                            </div>
+                            {b.freebiesCost > 0 && (
+                              <span style={{ fontSize: '0.7rem', color: '#c2410c', fontWeight: '800' }}>
+                                🎁 Free Gift: ₹{Math.round(b.freebiesCost)}
+                              </span>
+                            )}
                           </div>
                         </td>
 
@@ -3849,24 +4381,45 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
 
                         {/* Action */}
                         <td style={{ padding: '1.2rem 1.2rem', textAlign: 'right' }}>
-                          <button
-                            onClick={() => setSelectedBill(b)}
-                            style={{
-                              padding: '0.5rem 0.9rem',
-                              borderRadius: '10px',
-                              border: '1px solid #cbd5e1',
-                              background: '#ffffff',
-                              color: '#0a2e6b',
-                              fontWeight: '800',
-                              fontSize: '0.78rem',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '5px'
-                            }}
-                          >
-                            🔍 Item Profit
-                          </button>
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px', alignItems: 'center' }}>
+                            <button
+                              onClick={() => setFreebiesModalOrder(b)}
+                              title="Manage Complimentary Gifts / Freebies"
+                              style={{
+                                padding: '0.45rem 0.75rem',
+                                borderRadius: '10px',
+                                border: '1px solid #fed7aa',
+                                background: b.freebies && b.freebies.length > 0 ? '#ffedd5' : '#ffffff',
+                                color: '#c2410c',
+                                fontWeight: '800',
+                                fontSize: '0.78rem',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px'
+                              }}
+                            >
+                              🎁 {b.freebies && b.freebies.length > 0 ? `${b.freebies.length} Gift${b.freebies.length > 1 ? 's' : ''}` : '+ Freebie'}
+                            </button>
+                            <button
+                              onClick={() => setSelectedBill(b)}
+                              style={{
+                                padding: '0.5rem 0.9rem',
+                                borderRadius: '10px',
+                                border: '1px solid #cbd5e1',
+                                background: '#ffffff',
+                                color: '#0a2e6b',
+                                fontWeight: '800',
+                                fontSize: '0.78rem',
+                                cursor: 'pointer',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px'
+                              }}
+                            >
+                              🔍 Item Profit
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -4062,7 +4615,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
             </div>
 
             {/* Modal KPI Header */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', padding: '1.2rem 2rem', background: '#f0fdf4', borderBottom: '1px solid #bbf7d0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.8rem', padding: '1.2rem 2rem', background: '#f0fdf4', borderBottom: '1px solid #bbf7d0' }}>
               <div>
                 <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#166534', textTransform: 'uppercase' }}>Bill Total</span>
                 <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#14532d' }}>₹{selectedBill.billTotal.toLocaleString('en-IN')}</div>
@@ -4072,13 +4625,19 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
                 <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#059669' }}>₹{selectedBill.actualPaid.toLocaleString('en-IN')}</div>
               </div>
               <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#9a3412', textTransform: 'uppercase' }}>Balance Due</span>
-                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#c2410c' }}>₹{selectedBill.balanceDue.toLocaleString('en-IN')}</div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#78350f', textTransform: 'uppercase' }}>Items Buy Cost</span>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#78350f' }}>₹{Math.round(selectedBill.itemsCost || 0).toLocaleString('en-IN')}</div>
+              </div>
+              <div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#c2410c', textTransform: 'uppercase' }}>Freebies Cost</span>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#c2410c' }}>
+                  {selectedBill.freebiesCost > 0 ? `-₹${Math.round(selectedBill.freebiesCost).toLocaleString('en-IN')}` : '₹0'}
+                </div>
               </div>
               <div>
                 <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>Realized Profit</span>
-                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#15803d' }}>
-                  +₹{Math.round(selectedBill.billProfit).toLocaleString('en-IN')}
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: selectedBill.billProfit >= 0 ? '#15803d' : '#dc2626' }}>
+                  {selectedBill.billProfit >= 0 ? `+₹${Math.round(selectedBill.billProfit).toLocaleString('en-IN')}` : `-₹${Math.round(Math.abs(selectedBill.billProfit)).toLocaleString('en-IN')}`}
                 </div>
               </div>
             </div>
@@ -4147,6 +4706,78 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
                   ))}
                 </tbody>
               </table>
+
+              {/* Complimentary Freebies Given Section */}
+              <div style={{ marginTop: '1.5rem', background: '#fff7ed', borderRadius: '16px', border: '1px solid #fed7aa', padding: '1.2rem 1.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '1.2rem' }}>🎁</span>
+                    <div>
+                      <span style={{ fontSize: '0.88rem', fontWeight: '900', color: '#9a3412', textTransform: 'uppercase' }}>
+                        Complimentary Gifts / Freebies (இலவச பட்டாசுகள்)
+                      </span>
+                      <span style={{ display: 'block', fontSize: '0.72rem', color: '#c2410c' }}>
+                        Wholesale buy cost is deducted from this bill's profit
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setFreebiesModalOrder(selectedBill);
+                    }}
+                    style={{
+                      background: '#ea580c',
+                      color: '#ffffff',
+                      border: 'none',
+                      padding: '0.45rem 1rem',
+                      borderRadius: '8px',
+                      fontWeight: '800',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '5px'
+                    }}
+                  >
+                    ✏️ Manage Free Gifts
+                  </button>
+                </div>
+
+                {(!selectedBill.freebies || selectedBill.freebies.length === 0) ? (
+                  <div style={{ fontSize: '0.82rem', color: '#9a3412', fontWeight: '600', padding: '0.6rem 0' }}>
+                    🎁 No complimentary freebies recorded for this bill. Click "Manage Free Gifts" to record free items given to this customer.
+                  </div>
+                ) : (
+                  <div>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', marginBottom: '8px' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1.5px solid #fed7aa' }}>
+                          <th style={{ padding: '6px 8px', fontSize: '0.72rem', fontWeight: '800', color: '#9a3412' }}>FREE CRACKER</th>
+                          <th style={{ padding: '6px 8px', fontSize: '0.72rem', fontWeight: '800', color: '#9a3412' }}>COUNT / QTY</th>
+                          <th style={{ padding: '6px 8px', fontSize: '0.72rem', fontWeight: '800', color: '#9a3412' }}>WHOLESALE BUY RATE (CP)</th>
+                          <th style={{ padding: '6px 8px', fontSize: '0.72rem', fontWeight: '800', color: '#9a3412', textAlign: 'right' }}>DEDUCTED FROM PROFIT</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {selectedBill.freebies.map((f, i) => {
+                          const cost = (parseFloat(f.cp) || 0) * (parseInt(f.qty, 10) || 1);
+                          return (
+                            <tr key={i} style={{ borderBottom: '1px solid #ffedd5' }}>
+                              <td style={{ padding: '6px 8px', fontWeight: '800', color: '#1e293b', fontSize: '0.85rem' }}>🎁 {f.name}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: '700', color: '#0a2e6b', fontSize: '0.85rem' }}>{f.qty}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: '700', color: '#78350f', fontSize: '0.85rem' }}>₹{f.cp}</td>
+                              <td style={{ padding: '6px 8px', fontWeight: '900', color: '#dc2626', fontSize: '0.85rem', textAlign: 'right' }}>-₹{cost.toLocaleString('en-IN')}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    <div style={{ textAlign: 'right', fontSize: '0.84rem', fontWeight: '900', color: '#c2410c', paddingTop: '4px' }}>
+                      Total Freebies Buy Cost Deducted: -₹{(selectedBill.freebiesCost || 0).toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Modal Footer */}
@@ -4160,6 +4791,23 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL: MANAGE FREE GIFTS / COMPLIMENTARY CRACKERS */}
+      {freebiesModalOrder && (
+        <ManageFreebiesModal
+          order={freebiesModalOrder}
+          products={products}
+          onClose={() => {
+            setFreebiesModalOrder(null);
+            if (selectedBill) {
+              const updated = orders.find(o => (o.id === selectedBill.id || o.billNumber === selectedBill.billNumber));
+              if (updated) setSelectedBill(updated);
+            }
+          }}
+          fetchOrders={fetchOrders}
+          showToast={showToast}
+        />
       )}
 
     </div>

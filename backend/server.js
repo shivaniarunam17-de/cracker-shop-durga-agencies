@@ -303,6 +303,7 @@ async function initDB() {
     try { await db.execute(`ALTER TABLE orders ADD COLUMN taxInvoiceNo VARCHAR(100)`); } catch (e) { }
     try { await db.execute(`ALTER TABLE orders ADD COLUMN transportInfo VARCHAR(255)`); } catch (e) { }
     try { await db.execute(`ALTER TABLE orders ADD COLUMN paidAmount DECIMAL(10,2) DEFAULT NULL`); } catch (e) { }
+    try { await db.execute(`ALTER TABLE orders ADD COLUMN freebies TEXT DEFAULT NULL`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN originalPrice DECIMAL(10,2)`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN offer INT DEFAULT 0`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN subtotal DECIMAL(10,2)`); } catch (e) { }
@@ -575,7 +576,7 @@ app.get('/api/admin/orders', authenticateAdmin, async (req, res) => {
     // Attach items to each order & calculate profit
     for (const order of rows) {
       const [items] = await db.query('SELECT * FROM order_items WHERE orderId = ?', [order.id]);
-      let totalCost = 0;
+      let itemsCost = 0;
       for (const item of items) {
         let cp = parseFloat(item.costPrice) || 0;
         if (!cp && item.name) {
@@ -583,11 +584,36 @@ app.get('/api/admin/orders', authenticateAdmin, async (req, res) => {
         }
         item.costPrice = cp;
         const qty = parseInt(item.qty, 10) || 1;
-        totalCost += (cp * qty);
+        itemsCost += (cp * qty);
       }
       order.items = items;
-      order.totalCost = totalCost;
-      order.totalProfit = Math.max(0, (parseFloat(order.totalAmount) || 0) - totalCost);
+      order.itemsCost = itemsCost;
+
+      // Freebies / Complimentary gift crackers processing
+      let freebiesList = [];
+      let freebiesCost = 0;
+      if (order.freebies) {
+        try {
+          freebiesList = typeof order.freebies === 'string' ? JSON.parse(order.freebies) : order.freebies;
+          if (Array.isArray(freebiesList)) {
+            for (const f of freebiesList) {
+              const fQty = parseInt(f.qty, 10) || 1;
+              let fCp = parseFloat(f.cp);
+              if (isNaN(fCp) || fCp <= 0) {
+                fCp = costMap[f.name ? f.name.trim().toLowerCase() : ''] || (f.productId ? costMap[`id_${f.productId}`] : 0) || 0;
+                f.cp = fCp;
+              }
+              freebiesCost += (fCp * fQty);
+            }
+          }
+        } catch (err) {
+          console.error('Error parsing freebies for order', order.id, err);
+        }
+      }
+      order.freebies = freebiesList;
+      order.freebiesCost = freebiesCost;
+      order.totalCost = itemsCost + freebiesCost;
+      order.totalProfit = Math.max(0, (parseFloat(order.totalAmount) || 0) - order.totalCost);
     }
     res.json(rows);
   } catch (err) {
@@ -655,6 +681,25 @@ app.patch('/api/admin/orders/:id/paid-amount', authenticateAdmin, async (req, re
     const val = (paidAmount === null || paidAmount === '' || paidAmount === undefined) ? null : parseFloat(paidAmount);
     await db.execute('UPDATE orders SET paidAmount = ? WHERE id = ?', [val, req.params.id]);
     res.json({ success: true, message: 'Paid amount updated successfully!', paidAmount: val });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 7f. Admin: Update / Set Freebies / Complimentary gift crackers for an order
+app.patch('/api/admin/orders/:id/freebies', authenticateAdmin, async (req, res) => {
+  try {
+    const { freebies } = req.body;
+    let freebiesJson = null;
+    if (freebies) {
+      if (typeof freebies === 'string') {
+        freebiesJson = freebies;
+      } else if (Array.isArray(freebies)) {
+        freebiesJson = JSON.stringify(freebies);
+      }
+    }
+    await db.execute('UPDATE orders SET freebies = ? WHERE id = ?', [freebiesJson, req.params.id]);
+    res.json({ success: true, message: 'Freebies updated successfully!', freebies: freebiesJson });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
