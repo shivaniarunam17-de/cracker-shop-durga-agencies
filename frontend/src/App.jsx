@@ -8,7 +8,7 @@ import {
   Camera, Layers, Wand2, Home, Package, ListOrdered, Settings,
   ChevronRight, MoreVertical, X, LogOut, Check, MousePointer2, Receipt, Inbox, History, Heart,
   Truck, Lock, AlertCircle, DollarSign, Calendar, MessageCircle,
-  TrendingUp, BarChart3, PieChart, ArrowUpRight, Percent, FileText
+  TrendingUp, BarChart3, PieChart, ArrowUpRight, Percent, FileText, Users
 } from 'lucide-react';
 import Bill from './Bill';
 import logo from './assets/logo.jpeg';
@@ -1266,36 +1266,36 @@ const App = () => {
                     ))}
 
                     {/* Important purchase conditions alert */}
-                    <div style={{ marginTop: '2.5rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '24px', padding: '2rem', textAlign: 'left', boxShadow: '0 10px 30px rgba(0,0,0,0.03)' }}>
-                      <h3 style={{ fontSize: '1.1rem', fontWeight: '900', color: '#121212', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <AlertCircle size={20} color="#8B0000" /> IMPORTANT SHOPPING TERMS
+                    <div style={{ marginTop: '2.5rem', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '20px', padding: '1.8rem 2rem', textAlign: 'left', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: '800', color: '#0f172a', marginBottom: '1.2rem', display: 'flex', alignItems: 'center', gap: '8px', letterSpacing: '-0.01em' }}>
+                        <ShieldCheck size={18} color="#0a2e6b" /> Order & Delivery Guidelines
                       </h3>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1.2rem' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
                         <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                          <div style={{ background: '#fff5f5', padding: '10px', borderRadius: '12px', color: '#8B0000', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <DollarSign size={18} />
+                          <div style={{ background: '#ecfdf5', padding: '8px', borderRadius: '10px', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <CheckCircle2 size={16} />
                           </div>
                           <div>
-                            <h4 style={{ margin: '0 0 4px', fontSize: '0.85rem', fontWeight: '800', color: '#121212' }}>Payment Dispatch Policy</h4>
-                            <p style={{ margin: 0, fontSize: '0.78rem', color: '#666', lineHeight: '1.4' }}>Parcels will only be dispatched after payment is fully confirmed in our account.</p>
+                            <h4 style={{ margin: '0 0 2px', fontSize: '0.85rem', fontWeight: '700', color: '#0f172a' }}>Payment Confirmation</h4>
+                            <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', lineHeight: '1.4' }}>Parcels are carefully packed and dispatched once payment is confirmed.</p>
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                          <div style={{ background: '#fff9f0', padding: '10px', borderRadius: '12px', color: '#dd6b20', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <Calendar size={18} />
+                          <div style={{ background: '#fffbeb', padding: '8px', borderRadius: '10px', color: '#d97706', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <Calendar size={16} />
                           </div>
                           <div>
-                            <h4 style={{ margin: '0 0 4px', fontSize: '0.85rem', fontWeight: '800', color: '#121212' }}>Diwali Order Cut-Off</h4>
-                            <p style={{ margin: 0, fontSize: '0.78rem', color: '#666', lineHeight: '1.4' }}>To ensure timely delivery, all online order bookings close exactly 2 weeks before Diwali festival.</p>
+                            <h4 style={{ margin: '0 0 2px', fontSize: '0.85rem', fontWeight: '700', color: '#0f172a' }}>Diwali Booking Cut-Off</h4>
+                            <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', lineHeight: '1.4' }}>To ensure safe and on-time festive delivery, online bookings close 2 weeks before Diwali.</p>
                           </div>
                         </div>
                         <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-                          <div style={{ background: '#ebf8ff', padding: '10px', borderRadius: '12px', color: '#2b6cb0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                            <Truck size={18} />
+                          <div style={{ background: '#eff6ff', padding: '8px', borderRadius: '10px', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                            <Truck size={16} />
                           </div>
                           <div>
-                            <h4 style={{ margin: '0 0 4px', fontSize: '0.85rem', fontWeight: '800', color: '#121212' }}>Lorry Transport Delivery</h4>
-                            <p style={{ margin: 0, fontSize: '0.78rem', color: '#666', lineHeight: '1.4' }}>All delivery charges are on a "To-Pay" basis. You will pay the lorry transport office directly upon parcel collection.</p>
+                            <h4 style={{ margin: '0 0 2px', fontSize: '0.85rem', fontWeight: '700', color: '#0f172a' }}>Lorry Transport (To-Pay)</h4>
+                            <p style={{ margin: 0, fontSize: '0.78rem', color: '#64748b', lineHeight: '1.4' }}>Direct lorry transport to your nearest branch. Transport freight charge is payable upon parcel collection.</p>
                           </div>
                         </div>
                       </div>
@@ -1303,15 +1303,15 @@ const App = () => {
                   </div>
 
                   <div className="price-list-container">
-                    <h3 style={{ marginBottom: '2rem', fontWeight: '900' }}>DELIVERY DETAILS</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.4rem' }}>
+                    <h3 style={{ marginBottom: '1.8rem', fontWeight: '800', color: '#0f172a', letterSpacing: '-0.01em' }}>Delivery Details</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
                       <div style={{ textAlign: 'left' }}>
-                        <label htmlFor="customerName" style={{ fontSize: '0.65rem', fontWeight: '900', color: '#888', letterSpacing: '1.5px', marginBottom: '8px', display: 'block' }}>FULL NAME *</label>
-                        <input id="customerName" name="customerName" autoComplete="name" className="checkout-input" placeholder="Your Name" value={orderData.name} onChange={e => setOrderData({ ...orderData, name: e.target.value })} required />
+                        <label htmlFor="customerName" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>Full Name *</label>
+                        <input id="customerName" name="customerName" autoComplete="name" className="checkout-input" placeholder="Enter your full name" value={orderData.name} onChange={e => setOrderData({ ...orderData, name: e.target.value })} required />
                       </div>
 
                       <div style={{ textAlign: 'left' }}>
-                        <label htmlFor="phone" style={{ fontSize: '0.65rem', fontWeight: '900', color: '#888', letterSpacing: '1.5px', marginBottom: '8px', display: 'block' }}>PHONE NUMBER (EXACT 10 DIGITS) *</label>
+                        <label htmlFor="phone" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>Phone Number (10 Digits) *</label>
                         <input
                           id="phone"
                           name="phone"
@@ -1319,20 +1319,20 @@ const App = () => {
                           type="tel"
                           maxLength={10}
                           className="checkout-input"
-                          placeholder="e.g. 9876543210 (10 digits)"
+                          placeholder="e.g. 9876543210"
                           value={orderData.phone}
                           onChange={e => setOrderData({ ...orderData, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })}
                           required
                         />
                         {orderData.phone && orderData.phone.length < 10 && (
-                          <span style={{ fontSize: '0.72rem', color: '#e53e3e', marginTop: '4px', display: 'block' }}>
-                            ⚠️ {10 - orderData.phone.length} more digits needed (must be 10 digits)
+                          <span style={{ fontSize: '0.72rem', color: '#e53e3e', marginTop: '4px', display: 'block', fontWeight: '600' }}>
+                            ⚠️ Enter 10-digit mobile number ({10 - orderData.phone.length} digits left)
                           </span>
                         )}
                       </div>
 
                       <div style={{ textAlign: 'left' }}>
-                        <label htmlFor="customerState" style={{ fontSize: '0.65rem', fontWeight: '900', color: '#888', letterSpacing: '1.5px', marginBottom: '8px', display: 'block' }}>STATE / மாநிலம் *</label>
+                        <label htmlFor="customerState" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>State *</label>
                         <select
                           id="customerState"
                           name="customerState"
@@ -1341,25 +1341,25 @@ const App = () => {
                           className="checkout-input"
                           style={{ width: '100%', background: 'white', cursor: 'pointer', fontWeight: '700' }}
                         >
-                          <option value="Tamil Nadu">Tamil Nadu (தமிழ்நாடு) - CGST 9% + SGST 9%</option>
-                          <option value="Kerala">Kerala (കേരളം) - IGST 18%</option>
-                          <option value="Karnataka">Karnataka (ಕರ್ನಾಟಕ) - IGST 18%</option>
-                          <option value="Andhra Pradesh">Andhra Pradesh (ఆంధ్రప్రదేశ్) - IGST 18%</option>
-                          <option value="Telangana">Telangana (తెలంగాణ) - IGST 18%</option>
-                          <option value="Pondicherry">Pondicherry (புதுச்சேரி) - IGST 18%</option>
-                          <option value="Maharashtra">Maharashtra - IGST 18%</option>
-                          <option value="Other">Other State - IGST 18%</option>
+                          <option value="Tamil Nadu">Tamil Nadu (CGST + SGST)</option>
+                          <option value="Kerala">Kerala (IGST)</option>
+                          <option value="Karnataka">Karnataka (IGST)</option>
+                          <option value="Andhra Pradesh">Andhra Pradesh (IGST)</option>
+                          <option value="Telangana">Telangana (IGST)</option>
+                          <option value="Pondicherry">Puducherry (IGST)</option>
+                          <option value="Maharashtra">Maharashtra (IGST)</option>
+                          <option value="Other">Other State (IGST)</option>
                         </select>
                       </div>
 
                       <div style={{ textAlign: 'left' }}>
-                        <label htmlFor="customerPlace" style={{ fontSize: '0.65rem', fontWeight: '900', color: '#888', letterSpacing: '1.5px', marginBottom: '8px', display: 'block' }}>TOWN / CITY / PLACE / ஊர் *</label>
+                        <label htmlFor="customerPlace" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>Town / City *</label>
                         <input
                           id="customerPlace"
                           name="customerPlace"
                           autoComplete="address-level2"
                           className="checkout-input"
-                          placeholder="e.g. Trichy, Coimbatore, Madurai, Palakkad, Bangalore"
+                          placeholder="e.g. Trichy, Madurai, Coimbatore, Chennai, Bangalore"
                           value={orderData.place}
                           onChange={e => setOrderData({ ...orderData, place: e.target.value })}
                           required
@@ -1367,14 +1367,14 @@ const App = () => {
                       </div>
 
                       <div style={{ textAlign: 'left' }}>
-                        <label htmlFor="customerAddress" style={{ fontSize: '0.65rem', fontWeight: '900', color: '#888', letterSpacing: '1.5px', marginBottom: '8px', display: 'block' }}>DELIVERY ADDRESS (DOOR NO, STREET, PINCODE) *</label>
+                        <label htmlFor="customerAddress" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.6px', textTransform: 'uppercase', marginBottom: '6px', display: 'block' }}>Delivery Address *</label>
                         <textarea
                           id="customerAddress"
                           name="customerAddress"
                           autoComplete="street-address"
                           className="checkout-input"
                           rows={3}
-                          placeholder="e.g. 15/2 Gandhi Street, Near Bus Stand, Pincode - 620001"
+                          placeholder="Door No, Street Name, Area / Landmark, Pincode"
                           value={orderData.address}
                           onChange={e => setOrderData({ ...orderData, address: e.target.value })}
                           style={{ resize: 'vertical', fontFamily: 'inherit', fontWeight: '600' }}
@@ -1382,26 +1382,26 @@ const App = () => {
                         />
                       </div>
                     </div>
-                    <div style={{ marginTop: '2.5rem', background: '#121212', color: 'white', padding: '2.5rem', borderRadius: '32px', boxShadow: '0 30px 60px rgba(0,0,0,0.3)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                        <span style={{ fontWeight: '700', color: '#a0aec0' }}>TOTAL MRP</span>
-                        <span style={{ fontWeight: '700', color: '#a0aec0', textDecoration: 'line-through' }}>₹{fakeOriginalSubtotal}</span>
+                    <div style={{ marginTop: '2.5rem', background: '#0a2e6b', color: 'white', padding: '2.2rem', borderRadius: '24px', boxShadow: '0 20px 40px rgba(10, 46, 107, 0.25)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
+                        <span style={{ fontWeight: '700', color: '#cbd5e1', fontSize: '0.88rem' }}>Total MRP</span>
+                        <span style={{ fontWeight: '700', color: '#94a3b8', textDecoration: 'line-through' }}>₹{fakeOriginalSubtotal}</span>
                       </div>
                       {discountAmount > 0 && (
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                          <span style={{ fontWeight: '800', color: '#48bb78', fontSize: '1.1rem' }}>🎉 YOU SAVED</span>
-                          <span style={{ fontWeight: '800', color: '#48bb78', fontSize: '1.1rem' }}>₹{discountAmount}</span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.9rem' }}>
+                          <span style={{ fontWeight: '800', color: '#34d399', fontSize: '0.95rem' }}>🎉 You Saved</span>
+                          <span style={{ fontWeight: '800', color: '#34d399', fontSize: '0.95rem' }}>₹{discountAmount}</span>
                         </div>
                       )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem', borderBottom: '1px solid #2d3748', paddingBottom: '1.5rem' }}>
-                        <span style={{ fontWeight: '700', color: '#a0aec0' }}>SHIPPING</span>
-                        <span style={{ fontWeight: '700', color: '#FFD700', fontSize: '0.85rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.2rem', borderBottom: '1px solid rgba(255,255,255,0.12)', paddingBottom: '1.2rem' }}>
+                        <span style={{ fontWeight: '700', color: '#cbd5e1', fontSize: '0.88rem' }}>Shipping</span>
+                        <span style={{ fontWeight: '700', color: '#f59e0b', fontSize: '0.85rem' }}>
                           Lorry Transport (To-Pay)
                         </span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-                        <span style={{ fontWeight: '700', color: '#a0aec0' }}>FINAL AMOUNT</span>
-                        <span style={{ color: '#FFD700', fontSize: '2.2rem', fontWeight: '900' }}>₹{totalAmount}</span>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem', alignItems: 'baseline' }}>
+                        <span style={{ fontWeight: '800', color: '#ffffff', fontSize: '1rem' }}>Final Amount</span>
+                        <span style={{ color: '#f59e0b', fontSize: '2.2rem', fontWeight: '900' }}>₹{totalAmount}</span>
                       </div>
 
 
@@ -1959,6 +1959,7 @@ const AdminPortal = ({ isAdminAuthenticated, setIsAdminAuthenticated, adminPassw
         <nav style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
           <AdminMenuItem icon={<Receipt size={20} />} label="POS Billing" active={activeTab === 'pos'} onClick={() => { setActiveTab('pos'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<History size={20} />} label="Orders History" active={activeTab === 'orders'} onClick={() => { setActiveTab('orders'); setSidebarOpen(false); }} />
+          <AdminMenuItem icon={<Users size={20} />} label="Customer Contacts" active={activeTab === 'customers'} onClick={() => { setActiveTab('customers'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<TrendingUp size={20} />} label="Profit & Margin" active={activeTab === 'profit'} onClick={() => { setActiveTab('profit'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<Inbox size={20} />} label="Full Inventory" active={activeTab === 'products'} onClick={() => { setActiveTab('products'); setSidebarOpen(false); }} />
           <AdminMenuItem icon={<Gift size={20} />} label="Free Offers Bar" active={activeTab === 'offers'} onClick={() => { setActiveTab('offers'); setSidebarOpen(false); }} />
@@ -1974,17 +1975,29 @@ const AdminPortal = ({ isAdminAuthenticated, setIsAdminAuthenticated, adminPassw
       {/* Main Content Area */}
       <main className="admin-main">
         {lastBill && <Bill bill={lastBill} onClose={() => setLastBill(null)} />}
-        <header style={{ marginBottom: '3rem' }}>
-          <h1 style={{ fontSize: '2.5rem', fontWeight: '900', color: '#121212' }}>{activeTab === 'offers' ? 'FREE OFFERS & ANNOUNCEMENT BAR' : activeTab === 'profit' ? 'PROFIT & MARGIN ANALYTICS (பில் லாப கணக்கு)' : activeTab.toUpperCase().replace('_', ' ')}</h1>
-          <div style={{ width: '60px', height: '4px', background: '#8B0000', marginTop: '10px' }}></div>
+        <header style={{ marginBottom: '2.5rem' }}>
+          <h1 style={{ fontSize: '2.2rem', fontWeight: '900', color: '#0f172a', letterSpacing: '-0.02em', margin: 0 }}>
+            {activeTab === 'offers' ? 'Storefront Announcement & Offer Bar' :
+             activeTab === 'profit' ? 'Profit & Margin Analytics' :
+             activeTab === 'customers' ? 'Customer Contacts & Leads Directory' :
+             activeTab === 'bulk' ? 'Bulk Operations & Excel Sync' :
+             activeTab === 'pos' ? 'POS Quick Billing' :
+             activeTab === 'orders' ? 'Orders History' :
+             activeTab === 'products' ? 'Full Products Inventory' :
+             activeTab === 'sessions' ? 'Seasonal Order Sessions' :
+             activeTab === 'settings' ? 'Store Settings' :
+             activeTab.toUpperCase().replace('_', ' ')}
+          </h1>
+          <div style={{ width: '50px', height: '4px', background: '#f59e0b', borderRadius: '4px', marginTop: '10px' }}></div>
         </header>
 
         {activeTab === 'pos' && <POSPanel products={products} setLastBill={setLastBill} fetchOrders={fetchOrders} />}
-        {activeTab === 'orders' && <OrdersPanel orders={orders} setLastBill={setLastBill} fetchOrders={fetchOrders} />}
+        {activeTab === 'orders' && <OrdersPanel orders={orders} setLastBill={setLastBill} fetchOrders={fetchOrders} showToast={showToast} />}
+        {activeTab === 'customers' && <CustomersPanel orders={orders} showToast={showToast} />}
         {activeTab === 'profit' && <ProfitPanel orders={orders} products={products} fetchProducts={fetchProducts} fetchOrders={fetchOrders} showToast={showToast} />}
         {activeTab === 'products' && <InventoryPanel products={products} fetchProducts={fetchProducts} dynamicCategories={dynamicCategories} />}
         {activeTab === 'offers' && <FreeOffersPanel settings={settings} setSettings={setSettings} fetchSettings={fetchSettings} showToast={showToast} />}
-        {activeTab === 'bulk' && <BulkPanel products={products} fetchProducts={fetchProducts} />}
+        {activeTab === 'bulk' && <BulkPanel products={products} fetchProducts={fetchProducts} showToast={showToast} />}
         {activeTab === 'sessions' && <SessionsPanel />}
         {activeTab === 'settings' && <SettingsPanel />}
       </main>
@@ -1994,11 +2007,13 @@ const AdminPortal = ({ isAdminAuthenticated, setIsAdminAuthenticated, adminPassw
 
 const AdminMenuItem = ({ icon, label, active, onClick }) => (
   <div onClick={onClick} style={{
-    display: 'flex', alignItems: 'center', gap: '15px', padding: '1.2rem 1.5rem', borderRadius: '16px', cursor: 'pointer', transition: 'all 0.3s',
-    background: active ? '#8B0000' : 'transparent', color: active ? 'white' : '#777', fontWeight: '800'
+    display: 'flex', alignItems: 'center', gap: '14px', padding: '0.95rem 1.25rem', borderRadius: '14px', cursor: 'pointer', transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
+    background: active ? '#0a2e6b' : 'transparent', color: active ? '#ffffff' : '#64748b', fontWeight: '800', fontSize: '0.9rem',
+    boxShadow: active ? '0 4px 14px rgba(10, 46, 107, 0.25)' : 'none'
   }}>
-    {icon} <span>{label}</span>
-    {active && <ChevronRight size={14} style={{ marginLeft: 'auto' }} />}
+    <span style={{ color: active ? '#f59e0b' : 'inherit', display: 'flex' }}>{icon}</span>
+    <span>{label}</span>
+    {active && <ChevronRight size={14} style={{ marginLeft: 'auto', color: '#f59e0b' }} />}
   </div>
 );
 
@@ -2747,12 +2762,65 @@ const OrdersPanel = ({ orders, setLastBill, fetchOrders }) => {
     return actions;
   };
 
+  const handleExportOrders = () => {
+    try {
+      const headers = ['Bill Number', 'Date', 'Customer Name', 'Mobile Number', 'City / Place', 'State', 'Delivery Address', 'Total Amount (Rs)', 'Channel', 'Status', 'Tax Invoice No'];
+      const rows = [headers.join(',')];
+      orders.forEach(o => {
+        rows.push([
+          `"${o.billNumber || o.id}"`,
+          `"${new Date(o.orderDate || o.order_date).toLocaleDateString('en-IN')}"`,
+          `"${String(o.customerName || 'Walk-in Customer').replace(/"/g, '""')}"`,
+          `"${o.phone || ''}"`,
+          `"${String(o.place || '').replace(/"/g, '""')}"`,
+          `"${String(o.state || 'Tamil Nadu').replace(/"/g, '""')}"`,
+          `"${String(o.address || '').replace(/"/g, '""')}"`,
+          o.totalAmount || 0,
+          `"${o.orderType || 'online'}"`,
+          `"${o.orderStatus || 'Pending'}"`,
+          `"${o.taxInvoiceNo || ''}"`
+        ].join(','));
+      });
+      const blob = new Blob(["\uFEFF" + rows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Durga_Agencies_Orders_Export_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (e) {
+      alert('Failed to export orders: ' + e.message);
+    }
+  };
+
   return (
     <div className="fade-in">
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-        <button onClick={() => setFilter('all')} style={{ background: filter === 'all' ? '#8B0000' : '#f5f5f5', color: filter === 'all' ? 'white' : '#666', border: 'none', padding: '0.6rem 2rem', borderRadius: '50px', fontWeight: '800' }}>ALL ({orders.length})</button>
-        <button onClick={() => setFilter('online')} style={{ background: filter === 'online' ? '#8B0000' : '#f5f5f5', color: filter === 'online' ? 'white' : '#666', border: 'none', padding: '0.6rem 2rem', borderRadius: '50px', fontWeight: '800' }}>ONLINE</button>
-        <button onClick={() => setFilter('walkin')} style={{ background: filter === 'walkin' ? '#8B0000' : '#f5f5f5', color: filter === 'walkin' ? 'white' : '#666', border: 'none', padding: '0.6rem 2rem', borderRadius: '50px', fontWeight: '800' }}>WALK-IN</button>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.8rem', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+          <button onClick={() => setFilter('all')} style={{ background: filter === 'all' ? '#0a2e6b' : '#f1f5f9', color: filter === 'all' ? 'white' : '#64748b', border: 'none', padding: '0.6rem 1.4rem', borderRadius: '50px', fontWeight: '800', cursor: 'pointer' }}>ALL ({orders.length})</button>
+          <button onClick={() => setFilter('online')} style={{ background: filter === 'online' ? '#0a2e6b' : '#f1f5f9', color: filter === 'online' ? 'white' : '#64748b', border: 'none', padding: '0.6rem 1.4rem', borderRadius: '50px', fontWeight: '800', cursor: 'pointer' }}>ONLINE ({orders.filter(o => o.orderType === 'online').length})</button>
+          <button onClick={() => setFilter('walkin')} style={{ background: filter === 'walkin' ? '#0a2e6b' : '#f1f5f9', color: filter === 'walkin' ? 'white' : '#64748b', border: 'none', padding: '0.6rem 1.4rem', borderRadius: '50px', fontWeight: '800', cursor: 'pointer' }}>WALK-IN ({orders.filter(o => o.orderType === 'walkin').length})</button>
+        </div>
+
+        <button
+          onClick={handleExportOrders}
+          style={{
+            padding: '0.65rem 1.2rem',
+            borderRadius: '10px',
+            background: '#ecfdf5',
+            color: '#059669',
+            border: '1px solid #a7f3d0',
+            fontWeight: '800',
+            fontSize: '0.84rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+          }}
+        >
+          <FileSpreadsheet size={16} /> Export Orders to CSV (Excel)
+        </button>
       </div>
 
       <div className="price-list-container" style={{ padding: 0 }}>
@@ -4101,64 +4169,483 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
   );
 };
 
-const BulkPanel = ({ products, fetchProducts }) => {
+const BulkPanel = ({ products, fetchProducts, showToast }) => {
   const [msg, setMsg] = useState('');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+
   const handleImages = async (e) => {
     const files = Array.from(e.target.files);
     if (files.length === 0) return;
     const fd = new FormData();
     files.forEach(f => fd.append('images', f));
 
-    setMsg(`🔄 MAGIC MATCHING: ATTEMPTING TO LINK ${files.length} PHOTOS...`);
+    setMsg('🔄 Matching photos with product names... Please wait');
     try {
       const res = await axios.post(`${API_BASE}/admin/bulk-link-images`, fd);
-      setMsg(`✨ MAGIC LINK SUCCESS: ${res.data.count} PRODUCTS MATCHED AND UPDATED!`);
+      setMsg(`✨ MAGIC LINK SUCCESS: ${res.data.count} photos matched and updated!`);
+      if (showToast) showToast(`✨ Linked ${res.data.count} photos!`);
       fetchProducts();
     } catch (err) {
-      setMsg('❌ MAGIC LINK FAILED. CHECK FILE NAMES.');
+      setMsg('❌ Photo matching failed. Please check filenames match product names.');
     }
   };
 
   const handleCSV = async (e) => {
     const f = e.target.files[0]; if (!f) return;
     const fd = new FormData(); fd.append('file', f);
-    setMsg('🔄 INITIALIZING MASTER SYNC... PLEASE WAIT');
+    setIsSyncing(true);
+    setMsg('🔄 Syncing catalog... Updating existing prices & adding new crackers...');
 
     try {
-      const res = await axios.post(`${API_BASE}/admin/upload-csv`, fd);
-      setMsg(`✅ EXCEL SYNC SUCCESSFUL: ${res.data.count} PRODUCTS UPDATED!`);
+      const token = localStorage.getItem('adminToken');
+      const res = await axios.post(`${API_BASE}/admin/upload-csv`, fd, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const successText = res.data.message || `✅ Master sync complete! ${res.data.count} products processed without duplicates!`;
+      setMsg(successText);
+      if (showToast) showToast(successText);
       fetchProducts();
     } catch (err) {
-      const errorMsg = err.response?.data?.error || 'CRITICAL SYNC FAILURE';
-      setMsg(`❌ ERROR: ${errorMsg}`);
+      const errorMsg = err.response?.data?.error || 'CSV sync failure. Please check CSV column headers.';
+      setMsg(`❌ Error: ${errorMsg}`);
+    } finally {
+      setIsSyncing(false);
+      e.target.value = '';
     }
+  };
 
-    e.target.value = '';
-    setTimeout(() => setMsg(''), 15000);
+  const handleDownloadMasterCSV = () => {
+    setIsExporting(true);
+    try {
+      const headers = ['Product Name', 'Category', 'Selling Price (Rs)', 'MRP (Rs)', 'Discount %', 'Stock Qty', 'Wholesale Cost Price (CP)'];
+      const csvRows = [headers.join(',')];
+      products.forEach(p => {
+        csvRows.push([
+          `"${String(p.name).replace(/"/g, '""')}"`,
+          `"${String(p.category || 'General').replace(/"/g, '""')}"`,
+          p.price || 0,
+          p.originalPrice || p.price || 0,
+          p.offer || 0,
+          p.stock ?? 100,
+          p.costPrice || 0
+        ].join(','));
+      });
+      const blob = new Blob(["\uFEFF" + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Durga_Agencies_Price_List_2026.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (showToast) showToast('📥 Master CSV downloaded! You can edit in Excel and re-upload.');
+    } catch (e) {
+      alert('Failed to generate CSV: ' + e.message);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
     <div className="fade-in" style={{ position: 'relative' }}>
-      {/* High-Visibility Overlay Message */}
+      {/* Status Notice */}
       {msg && (
         <div style={{
-          position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-          background: msg.includes('❌') ? '#8B0000' : '#121212',
-          color: '#FFD700', padding: '2rem 4rem', borderRadius: '24px',
-          zIndex: 10000, textAlign: 'center', fontWeight: '900', fontSize: '1.2rem',
-          boxShadow: '0 50px 150px rgba(0,0,0,0.8)', border: '4px solid #FFD700',
-          display: 'flex', flexDirection: 'column', gap: '15px'
+          background: msg.includes('❌') ? '#fef2f2' : '#ecfdf5',
+          border: `1px solid ${msg.includes('❌') ? '#fca5a5' : '#a7f3d0'}`,
+          color: msg.includes('❌') ? '#991b1b' : '#065f46',
+          padding: '1.2rem 1.6rem',
+          borderRadius: '16px',
+          marginBottom: '2rem',
+          fontWeight: '700',
+          fontSize: '0.92rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.03)'
         }}>
-          {msg.includes('🔄') ? <div className="chakkar-loader" style={{ margin: '0 auto' }}></div> : null}
-          {msg}
-          {!msg.includes('🔄') && <button onClick={() => setMsg('')} style={{ background: '#FFD700', border: 'none', padding: '0.5rem', borderRadius: '8px', cursor: 'pointer', fontWeight: '900', marginTop: '10px' }}>CLOSE</button>}
+          <span>{msg}</span>
+          <button onClick={() => setMsg('')} style={{ background: 'none', border: 'none', cursor: 'pointer', fontWeight: '900', color: 'inherit' }}>✕</button>
         </div>
       )}
+
+      {/* 2-Card Layout */}
       <div className="admin-grid-2" style={{ marginBottom: '2.5rem' }}>
-        <div className="price-list-container" style={{ textAlign: 'center', padding: '4rem 2rem' }}><FileSpreadsheet size={64} color="#8B0000" style={{ marginBottom: '2rem' }} /><h3>Excel Master Sync</h3><p style={{ color: '#888', fontSize: '0.8rem', marginBottom: '2.5rem' }}>Upload Excel file to populate 100+ items instantly.</p><label className="btn-primary" style={{ cursor: 'pointer', padding: '1rem 2rem', display: 'inline-block', whiteSpace: 'nowrap' }}>SELECT CSV FILE<input id="bulk-csv-upload" name="bulkCsvUpload" type="file" style={{ display: 'none' }} onChange={handleCSV} /></label></div>
-        <div className="price-list-container" style={{ textAlign: 'center', padding: '4rem 2rem', background: '#121212', color: 'white' }}><Wand2 size={64} color="#FFD700" style={{ marginBottom: '2rem' }} /><h3>Magic Photo Auto-Link</h3><p style={{ color: '#888', fontSize: '0.8rem', marginBottom: '2.5rem' }}>Automatically link 100+ photos via filenames.</p><label className="btn-primary" style={{ cursor: 'pointer', background: '#FFD700', color: 'black', padding: '1rem 2rem', display: 'inline-block', whiteSpace: 'nowrap' }}>LOAD PHOTOS<input id="bulk-photos-upload" name="bulkPhotosUpload" type="file" multiple style={{ display: 'none' }} onChange={handleImages} /></label></div>
+        {/* CSV Master Sync Card */}
+        <div style={{ background: '#ffffff', borderRadius: '24px', padding: '2.5rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 20px rgba(0,0,0,0.02)', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ width: '64px', height: '64px', borderRadius: '18px', background: '#ecfdf5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+              <FileSpreadsheet size={32} />
+            </div>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: '800', color: '#0f172a', margin: '0 0 8px' }}>Excel Master Sync</h3>
+            <p style={{ color: '#64748b', fontSize: '0.85rem', lineHeight: '1.5', margin: '0 0 1.5rem' }}>
+              Upload an Excel/CSV file to update prices, MRPs, or add new items.
+              <br />
+              <strong style={{ color: '#059669' }}>✓ Smart Upsert:</strong> Existing products update automatically without duplicates. New items are added safely.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <label style={{
+              cursor: isSyncing ? 'not-allowed' : 'pointer',
+              padding: '0.9rem 1.8rem',
+              borderRadius: '12px',
+              background: '#0a2e6b',
+              color: '#ffffff',
+              fontWeight: '800',
+              fontSize: '0.92rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              transition: 'background 0.2s',
+              boxShadow: '0 4px 14px rgba(10, 46, 107, 0.2)'
+            }}>
+              <Upload size={18} /> {isSyncing ? 'Syncing...' : 'Upload Updated CSV / Excel'}
+              <input id="bulk-csv-upload" name="bulkCsvUpload" type="file" accept=".csv" style={{ display: 'none' }} disabled={isSyncing} onChange={handleCSV} />
+            </label>
+
+            <button
+              onClick={handleDownloadMasterCSV}
+              disabled={isExporting}
+              style={{
+                padding: '0.8rem 1.5rem',
+                borderRadius: '12px',
+                background: '#f8fafc',
+                border: '1.5px solid #cbd5e1',
+                color: '#334155',
+                fontWeight: '700',
+                fontSize: '0.86rem',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px'
+              }}
+            >
+              <Download size={16} /> Download Current Price List (CSV)
+            </button>
+          </div>
+        </div>
+
+        {/* Magic Photo Match Card */}
+        <div style={{ background: '#ffffff', borderRadius: '24px', padding: '2.5rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 20px rgba(0,0,0,0.02)', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ width: '64px', height: '64px', borderRadius: '18px', background: '#eff6ff', color: '#0284c7', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1.5rem' }}>
+              <Wand2 size={32} />
+            </div>
+            <h3 style={{ fontSize: '1.3rem', fontWeight: '800', color: '#0f172a', margin: '0 0 8px' }}>Magic Photo Auto-Link</h3>
+            <p style={{ color: '#64748b', fontSize: '0.85rem', lineHeight: '1.5', margin: '0 0 1.5rem' }}>
+              Select 50+ or 100+ photos at once. The system will automatically match image filenames (e.g. <code>28 Chorsa.jpg</code>) to product names and host them on Cloudinary.
+            </p>
+          </div>
+
+          <div>
+            <label style={{
+              cursor: 'pointer',
+              padding: '0.9rem 1.8rem',
+              borderRadius: '12px',
+              background: '#f59e0b',
+              color: '#071f4c',
+              fontWeight: '900',
+              fontSize: '0.92rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: '0 4px 14px rgba(245, 158, 11, 0.3)'
+            }}>
+              <Camera size={18} /> Select & Upload Photos
+              <input id="bulk-photos-upload" name="bulkPhotosUpload" type="file" multiple accept="image/*" style={{ display: 'none' }} onChange={handleImages} />
+            </label>
+          </div>
+        </div>
       </div>
-      {msg && <div style={{ background: '#8B0000', color: 'white', padding: '1.5rem', borderRadius: '18px', textAlign: 'center', fontWeight: '900', boxShadow: '0 10px 30px rgba(0,0,0,0.1)' }}>{msg}</div>}
+    </div>
+  );
+};
+
+const CustomersPanel = ({ orders = [], showToast }) => {
+  const [customers, setCustomers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [downloading, setDownloading] = useState(false);
+
+  const fetchCustomers = async () => {
+    try {
+      const token = localStorage.getItem('adminToken');
+      const res = await axios.get(`${API_BASE}/admin/customers`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (Array.isArray(res.data)) {
+        setCustomers(res.data);
+      }
+    } catch (e) {
+      // Client fallback: Aggregate from orders
+      const customerMap = new Map();
+      for (const o of orders) {
+        const phone = (o.phone || '').trim().replace(/\D/g, '');
+        const key = phone.length === 10 ? phone : (o.customerName || `order_${o.id || o._id}`).trim().toLowerCase();
+        if (!customerMap.has(key)) {
+          customerMap.set(key, {
+            id: key,
+            name: o.customerName || 'Customer',
+            phone,
+            place: o.place || '',
+            state: o.state || 'Tamil Nadu',
+            address: o.address || '',
+            totalOrders: 1,
+            totalSpent: parseFloat(o.totalAmount || 0),
+            lastOrderDate: o.orderDate,
+            lastBillNo: o.billNumber || '',
+            orderTypes: [o.orderType || 'online']
+          });
+        } else {
+          const c = customerMap.get(key);
+          c.totalOrders += 1;
+          c.totalSpent += parseFloat(o.totalAmount || 0);
+          if (!c.orderTypes.includes(o.orderType || 'online')) c.orderTypes.push(o.orderType || 'online');
+          if (!c.place && o.place) c.place = o.place;
+          if (!c.address && o.address) c.address = o.address;
+          if (new Date(o.orderDate) > new Date(c.lastOrderDate)) {
+            c.lastOrderDate = o.orderDate;
+            c.lastBillNo = o.billNumber || c.lastBillNo;
+          }
+        }
+      }
+      setCustomers(Array.from(customerMap.values()));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCustomers();
+  }, [orders]);
+
+  const handleExportCSV = async () => {
+    setDownloading(true);
+    try {
+      const token = localStorage.getItem('adminToken');
+      const res = await axios.get(`${API_BASE}/admin/export-customers`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Durga_Agencies_Customer_Contacts_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (showToast) showToast('✅ Customer contact directory downloaded as CSV!');
+    } catch (e) {
+      // Fallback CSV generation directly from state
+      const headers = ['Customer Name', 'Mobile Number (WhatsApp)', 'Town / City', 'State', 'Delivery Address', 'Total Orders Placed', 'Total Amount Spent (Rs)', 'Last Order Date', 'Last Bill Number', 'Channel'];
+      const csvRows = [headers.join(',')];
+      customers.forEach(c => {
+        csvRows.push([
+          `"${String(c.name).replace(/"/g, '""')}"`,
+          `"${c.phone}"`,
+          `"${String(c.place).replace(/"/g, '""')}"`,
+          `"${String(c.state).replace(/"/g, '""')}"`,
+          `"${String(c.address).replace(/"/g, '""')}"`,
+          c.totalOrders,
+          Math.round(c.totalSpent),
+          c.lastOrderDate ? new Date(c.lastOrderDate).toLocaleDateString('en-IN') : '',
+          `"${c.lastBillNo}"`,
+          `"${(c.orderTypes || []).join(', ')}"`
+        ].join(','));
+      });
+      const blob = new Blob(["\uFEFF" + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', `Durga_Agencies_Customer_Contacts_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      if (showToast) showToast('✅ Exported customer contact book!');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const filtered = customers.filter(c =>
+    (c.name || '').toLowerCase().includes(search.toLowerCase()) ||
+    (c.phone || '').includes(search) ||
+    (c.place || '').toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalSpentAll = customers.reduce((sum, c) => sum + (c.totalSpent || 0), 0);
+  const waReachable = customers.filter(c => c.phone && c.phone.length === 10).length;
+
+  return (
+    <div className="fade-in">
+      {/* KPI Top Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.8rem' }}>
+        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '1.4rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Unique Customers</span>
+          <div style={{ fontSize: '2rem', fontWeight: '900', color: '#0a2e6b', marginTop: '4px' }}>{customers.length}</div>
+          <span style={{ fontSize: '0.78rem', color: '#10b981', fontWeight: '700' }}>Automatically tracked</span>
+        </div>
+        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '1.4rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>WhatsApp Reachable</span>
+          <div style={{ fontSize: '2rem', fontWeight: '900', color: '#059669', marginTop: '4px' }}>{waReachable}</div>
+          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Ready for next year's offers</span>
+        </div>
+        <div style={{ background: '#ffffff', borderRadius: '16px', padding: '1.4rem', border: '1px solid #e2e8f0', boxShadow: '0 2px 8px rgba(0,0,0,0.02)' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Customer Spend</span>
+          <div style={{ fontSize: '2rem', fontWeight: '900', color: '#b45309', marginTop: '4px' }}>₹{Math.round(totalSpentAll).toLocaleString('en-IN')}</div>
+          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>Lifetime sales value</span>
+        </div>
+        <div style={{ background: 'linear-gradient(135deg, #0a2e6b 0%, #071f4c 100%)', borderRadius: '16px', padding: '1.4rem', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Next Year Diwali Campaign</span>
+          <button
+            onClick={handleExportCSV}
+            disabled={downloading}
+            style={{
+              padding: '0.75rem 1.2rem',
+              borderRadius: '10px',
+              background: '#f59e0b',
+              color: '#071f4c',
+              border: 'none',
+              fontWeight: '900',
+              fontSize: '0.88rem',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              boxShadow: '0 4px 12px rgba(245, 158, 11, 0.4)'
+            }}
+          >
+            <Download size={16} /> {downloading ? 'Exporting...' : 'Export Customer CSV'}
+          </button>
+        </div>
+      </div>
+
+      {/* Search & Actions Bar */}
+      <div style={{ background: '#ffffff', borderRadius: '16px', padding: '1rem 1.4rem', border: '1px solid #e2e8f0', marginBottom: '1.2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 300px' }}>
+          <Search size={18} color="#64748b" />
+          <input
+            type="text"
+            placeholder="Search by customer name, phone or town..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ border: 'none', outline: 'none', width: '100%', fontSize: '0.92rem', fontWeight: '600', color: '#1e293b' }}
+          />
+        </div>
+        <button
+          onClick={handleExportCSV}
+          style={{
+            padding: '0.65rem 1.2rem',
+            borderRadius: '10px',
+            background: '#ecfdf5',
+            color: '#059669',
+            border: '1px solid #a7f3d0',
+            fontWeight: '800',
+            fontSize: '0.82rem',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px'
+          }}
+        >
+          <FileSpreadsheet size={16} /> Download Excel / CSV
+        </button>
+      </div>
+
+      {/* Customer Directory Table */}
+      <div style={{ background: '#ffffff', borderRadius: '20px', border: '1px solid #e2e8f0', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '850px' }}>
+            <thead>
+              <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', fontSize: '0.75rem', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+                <th style={{ padding: '1rem 1.2rem' }}>Customer Name</th>
+                <th style={{ padding: '1rem 1.2rem' }}>Mobile / WhatsApp</th>
+                <th style={{ padding: '1rem 1.2rem' }}>Town & Address</th>
+                <th style={{ padding: '1rem 1.2rem', textAlign: 'center' }}>Orders</th>
+                <th style={{ padding: '1rem 1.2rem', textAlign: 'right' }}>Total Spent</th>
+                <th style={{ padding: '1rem 1.2rem' }}>Last Order</th>
+                <th style={{ padding: '1rem 1.2rem', textAlign: 'center' }}>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>
+                    No customer contacts found. As orders are placed, customer details are automatically saved here for marketing.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((c, i) => {
+                  const hasWa = c.phone && c.phone.length === 10;
+                  const waUrl = hasWa ? `https://wa.me/91${c.phone}?text=Vanakkam%20${encodeURIComponent(c.name)}%2C%20Durga%20Agencies%20Sivakasi%20Crackers%20Offers%20are%20now%20live!` : '#';
+
+                  return (
+                    <tr key={c.id || i} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
+                      <td style={{ padding: '1rem 1.2rem' }}>
+                        <div style={{ fontWeight: '800', color: '#0f172a', fontSize: '0.92rem' }}>{c.name}</div>
+                        <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Bill: {c.lastBillNo || 'Online'}</span>
+                      </td>
+                      <td style={{ padding: '1rem 1.2rem' }}>
+                        <span style={{ fontFamily: 'monospace', fontWeight: '800', color: '#0a2e6b', fontSize: '0.9rem' }}>
+                          {c.phone ? `+91 ${c.phone}` : '—'}
+                        </span>
+                      </td>
+                      <td style={{ padding: '1rem 1.2rem', maxWidth: '240px' }}>
+                        <div style={{ fontWeight: '700', color: '#1e293b', fontSize: '0.85rem' }}>{c.place || 'Sivakasi'}</div>
+                        <div style={{ fontSize: '0.75rem', color: '#64748b', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={c.address}>
+                          {c.address || c.state || 'Tamil Nadu'}
+                        </div>
+                      </td>
+                      <td style={{ padding: '1rem 1.2rem', textAlign: 'center' }}>
+                        <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '3px 8px', borderRadius: '6px', fontWeight: '800', fontSize: '0.8rem' }}>
+                          {c.totalOrders}
+                        </span>
+                      </td>
+                      <td style={{ padding: '1rem 1.2rem', textAlign: 'right', fontWeight: '900', color: '#059669', fontSize: '0.92rem' }}>
+                        ₹{Math.round(c.totalSpent).toLocaleString('en-IN')}
+                      </td>
+                      <td style={{ padding: '1rem 1.2rem', fontSize: '0.8rem', color: '#64748b' }}>
+                        {c.lastOrderDate ? new Date(c.lastOrderDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                      </td>
+                      <td style={{ padding: '1rem 1.2rem', textAlign: 'center' }}>
+                        {hasWa ? (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '6px 10px',
+                              borderRadius: '8px',
+                              background: '#25D366',
+                              color: '#fff',
+                              fontSize: '0.75rem',
+                              fontWeight: '800',
+                              textDecoration: 'none'
+                            }}
+                          >
+                            <MessageCircle size={14} /> WhatsApp
+                          </a>
+                        ) : (
+                          <span style={{ color: '#cbd5e1', fontSize: '0.75rem' }}>No phone</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 };
@@ -4407,182 +4894,243 @@ const FreeOffersPanel = ({ settings, setSettings, fetchSettings, showToast }) =>
   };
 
   return (
-    <div className="fade-in" style={{ maxWidth: '850px' }}>
-      {/* Overview Card */}
-      <div style={{ background: 'white', borderRadius: '24px', padding: '2rem 2.5rem', border: '1px solid #e2e8f0', marginBottom: '2rem', boxShadow: '0 4px 20px rgba(0,0,0,0.02)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+    <div className="fade-in" style={{ maxWidth: '900px' }}>
+      {/* Status & Control Header Card */}
+      <div style={{ background: '#ffffff', borderRadius: '20px', padding: '1.8rem 2.2rem', border: '1px solid #e2e8f0', marginBottom: '1.8rem', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.2rem' }}>
           <div>
-            <h2 style={{ fontSize: '1.6rem', fontWeight: '900', color: '#121212', margin: '0 0 6px' }}>
-              🎁 Website Free Offers Announcement Bar
-            </h2>
-            <p style={{ margin: 0, color: '#64748b', fontSize: '0.88rem', lineHeight: '1.5' }}>
-              Special Free gifts and festival promotions continuously scrolling at the top of your shop.
-              <br />
-              <span style={{ color: '#8B0000', fontWeight: '800' }}>
-                💡 Notice: நீங்கள் Text எழுதி ON செய்தால் மட்டுமே Website-ல் Scroll ஆகும். எதுவும் எழுதவில்லை என்றால் அல்லது OFF செய்தால் Website-ல் முற்றிலும் மறைந்துவிடும்.
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <h2 style={{ fontSize: '1.35rem', fontWeight: '800', color: '#0f172a', margin: 0, letterSpacing: '-0.01em' }}>
+                Storefront Announcement Marquee
+              </h2>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '4px 10px',
+                borderRadius: '20px',
+                fontSize: '0.75rem',
+                fontWeight: '800',
+                background: active ? '#ecfdf5' : '#f1f5f9',
+                color: active ? '#059669' : '#64748b',
+                border: `1px solid ${active ? '#a7f3d0' : '#e2e8f0'}`
+              }}>
+                <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: active ? '#10b981' : '#94a3b8' }}></span>
+                {active ? 'Active on Storefront' : 'Paused (Hidden)'}
               </span>
+            </div>
+            <p style={{ margin: 0, color: '#64748b', fontSize: '0.86rem', lineHeight: '1.5' }}>
+              Showcase festival deals, early booking discounts, and gift offers continuously at the top of your store.
             </p>
           </div>
 
-          {/* Toggle Switch */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', background: active ? '#f0fdf4' : '#fef2f2', border: `2px solid ${active ? '#86efac' : '#fecaca'}`, padding: '10px 18px', borderRadius: '16px' }}>
-            <span style={{ fontWeight: '900', fontSize: '0.9rem', color: active ? '#15803d' : '#991b1b' }}>
-              {active ? '🟢 ACTIVE (SCROLLING ON WEBSITE)' : '🔴 INACTIVE (HIDDEN)'}
+          {/* Clean Modern iOS Switch */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span style={{ fontSize: '0.85rem', fontWeight: '700', color: active ? '#0f172a' : '#94a3b8' }}>
+              {active ? 'Enabled' : 'Disabled'}
             </span>
             <button
               type="button"
               onClick={() => handleToggleActive(!active)}
               style={{
-                width: '54px', height: '30px', borderRadius: '20px',
-                background: active ? '#16a34a' : '#cbd5e1',
-                border: 'none', cursor: 'pointer', position: 'relative',
-                transition: 'background 0.3s'
+                width: '52px',
+                height: '30px',
+                borderRadius: '15px',
+                background: active ? '#0a2e6b' : '#cbd5e1',
+                border: 'none',
+                cursor: 'pointer',
+                position: 'relative',
+                transition: 'background 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                padding: '2px'
               }}
-              title="Click to toggle offer bar ON/OFF"
+              title="Click to toggle Announcement Bar on/off"
             >
               <div style={{
-                width: '24px', height: '24px', borderRadius: '50%', background: 'white',
-                position: 'absolute', top: '3px',
-                left: active ? '27px' : '3px',
-                transition: 'left 0.3s',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
+                width: '26px',
+                height: '26px',
+                borderRadius: '50%',
+                background: '#ffffff',
+                position: 'absolute',
+                top: '2px',
+                left: active ? '24px' : '2px',
+                transition: 'left 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
+                boxShadow: '0 2px 6px rgba(0,0,0,0.18)'
               }} />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Main Settings Form */}
-      <div style={{ background: 'white', borderRadius: '24px', padding: '2.5rem', border: '1px solid #e2e8f0', marginBottom: '2rem' }}>
-        <h3 style={{ fontSize: '1.2rem', fontWeight: '900', marginBottom: '1.5rem', color: '#121212' }}>
-          📝 Offer Announcement Text & Preset Rules
+      {/* Main Settings Card */}
+      <div style={{ background: '#ffffff', borderRadius: '20px', padding: '2rem 2.2rem', border: '1px solid #e2e8f0', marginBottom: '1.8rem', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
+        <h3 style={{ fontSize: '1.05rem', fontWeight: '800', color: '#0f172a', margin: '0 0 1.2rem', letterSpacing: '-0.01em' }}>
+          Message & Preset Offers
         </h3>
 
-        {/* Textarea */}
-        <div style={{ textAlign: 'left', marginBottom: '1.5rem' }}>
+        {/* Text Input Area */}
+        <div style={{ marginBottom: '1.4rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-            <label htmlFor="offer_ticker_text" style={{ fontSize: '0.72rem', fontWeight: '900', color: '#8B0000', letterSpacing: '1.5px', textTransform: 'uppercase' }}>
-              OFFER ANNOUNCEMENT TEXT (SCROLLING ON WEBSITE) *
+            <label htmlFor="offer_ticker_text" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+              Announcement Message
             </label>
             {text && (
               <button
                 type="button"
                 onClick={() => setText('')}
-                style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '0.78rem', fontWeight: '800', cursor: 'pointer' }}
+                style={{ background: 'none', border: 'none', color: '#ef4444', fontSize: '0.75rem', fontWeight: '700', cursor: 'pointer' }}
               >
-                ✕ Clear Text
+                Clear
               </button>
             )}
           </div>
           <textarea
             id="offer_ticker_text"
             rows={3}
-            placeholder="e.g. 🎁 FESTIVE SPECIAL: Orders ₹10,000 & above get 30 SHOT FREE! | Orders ₹5,000 & above get 10 SHOT FREE! 💥 Free Delivery for Sivakasi Local!"
+            placeholder="e.g. 🎁 FESTIVE SPECIAL: Orders ₹10,000 & above get 30 SHOT FREE! • Free Local Sivakasi Delivery • Early bird bookings open!"
             value={text}
             onChange={e => {
               setText(e.target.value);
               if (e.target.value.trim().length > 0) setActive(true);
             }}
             style={{
-              width: '100%', padding: '1rem', border: '2px solid #e2e8f0', borderRadius: '14px',
-              fontWeight: '700', fontSize: '1rem', outline: 'none', resize: 'vertical',
-              fontFamily: 'inherit', lineHeight: '1.5'
+              width: '100%',
+              padding: '0.9rem 1.1rem',
+              border: '1.5px solid #e2e8f0',
+              borderRadius: '12px',
+              fontWeight: '600',
+              fontSize: '0.95rem',
+              color: '#0f172a',
+              outline: 'none',
+              resize: 'vertical',
+              fontFamily: 'inherit',
+              lineHeight: '1.5',
+              transition: 'border-color 0.2s',
+              background: '#f8fafc'
             }}
+            onFocus={e => e.target.style.borderColor = '#0a2e6b'}
+            onBlur={e => e.target.style.borderColor = '#e2e8f0'}
           />
-          <span style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '6px', display: 'block' }}>
-            Tip: நீங்கள் விரும்பிய வாசகத்தை சுயமாக எழுதலாம் அல்லது கீழே உள்ள 1-Click பட்டன்களை அழுத்தவும்.
-          </span>
-        </div>
-
-        {/* Quick Add Presets */}
-        <div style={{ marginBottom: '2rem' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: '900', color: '#64748b', letterSpacing: '1px', textTransform: 'uppercase', display: 'block', marginBottom: '10px' }}>
-            ⚡ 1-Click Quick Offer Presets (பட்டனை அழுத்தினால் மேலே Text-ல் தானாக சேரும்):
-          </span>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              onClick={() => handleAddPreset('Orders ₹10,000 & above get 30 SHOT FREE! 🎁')}
-              style={{ padding: '8px 14px', background: '#fef3c7', border: '1px solid #fde047', borderRadius: '20px', fontSize: '0.8rem', fontWeight: '800', color: '#854d0e', cursor: 'pointer' }}
-            >
-              + ₹10,000+: 30 Shot Free 🎁
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAddPreset('Orders ₹5,000 & above get 10 SHOT FREE! 💥')}
-              style={{ padding: '8px 14px', background: '#fee2e2', border: '1px solid #fca5a5', borderRadius: '20px', fontSize: '0.8rem', fontWeight: '800', color: '#991b1b', cursor: 'pointer' }}
-            >
-              + ₹5,000+: 10 Shot Free 💥
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAddPreset('Orders ₹15,000 & above get 60 SHOT DELUXE FREE! 🎆')}
-              style={{ padding: '8px 14px', background: '#f3e8ff', border: '1px solid #d8b4fe', borderRadius: '20px', fontSize: '0.8rem', fontWeight: '800', color: '#6b21a8', cursor: 'pointer' }}
-            >
-              + ₹15,000+: 60 Shot Deluxe 🎆
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAddPreset('Free Sparklers Box with every order above ₹3,000! ✨')}
-              style={{ padding: '8px 14px', background: '#e0f2fe', border: '1px solid #bae6fd', borderRadius: '20px', fontSize: '0.8rem', fontWeight: '800', color: '#0369a1', cursor: 'pointer' }}
-            >
-              + Free Sparklers Box ✨
-            </button>
-            <button
-              type="button"
-              onClick={() => handleAddPreset('Orders close 2 weeks before Diwali! Book Early! 🪔')}
-              style={{ padding: '8px 14px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '20px', fontSize: '0.8rem', fontWeight: '800', color: '#334155', cursor: 'pointer' }}
-            >
-              + Book Early Reminder 🪔
-            </button>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '0.76rem', color: '#64748b' }}>
+            <span>Type your custom announcement or click any quick preset below.</span>
+            <span>{text.length} characters</span>
           </div>
         </div>
 
-        {/* Color Theme & Speed Controls */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem' }}>
+        {/* Quick Offer Preset Buttons */}
+        <div style={{ marginBottom: '1.8rem' }}>
+          <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#64748b', letterSpacing: '0.8px', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+            Quick Preset Inserts
+          </span>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {[
+              { label: '+ ₹10,000+: 30 Shot Free', text: 'Orders ₹10,000 & above get 30 SHOT FREE! 🎁' },
+              { label: '+ ₹5,000+: 10 Shot Free', text: 'Orders ₹5,000 & above get 10 SHOT FREE! 💥' },
+              { label: '+ ₹15,000+: 60 Shot Deluxe', text: 'Orders ₹15,000 & above get 60 SHOT DELUXE FREE! 🎆' },
+              { label: '+ Free Sparklers Box', text: 'Free Sparklers Box with every order above ₹3,000! ✨' },
+              { label: '+ Sivakasi Local Free Delivery', text: 'Free Local Sivakasi Delivery on all confirmed orders! 🚚' },
+              { label: '+ Early Booking Reminder', text: 'Diwali online bookings close 2 weeks prior! Book early! 🪔' }
+            ].map((p, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handleAddPreset(p.text)}
+                style={{
+                  padding: '6px 12px',
+                  background: '#f8fafc',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: '20px',
+                  fontSize: '0.78rem',
+                  fontWeight: '700',
+                  color: '#334155',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
+                }}
+                onMouseOver={e => { e.currentTarget.style.background = '#e2e8f0'; e.currentTarget.style.borderColor = '#94a3b8'; }}
+                onMouseOut={e => { e.currentTarget.style.background = '#f8fafc'; e.currentTarget.style.borderColor = '#cbd5e1'; }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Color Theme & Scroll Speed */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1.2rem' }}>
           <div>
-            <label htmlFor="ticker_bg_select" style={{ fontSize: '0.72rem', fontWeight: '900', color: '#64748b', letterSpacing: '1px', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
-              🎨 Ticker Color Theme
+            <label htmlFor="ticker_bg_select" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.8px', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+              Color Theme
             </label>
             <select
               id="ticker_bg_select"
               value={bg}
               onChange={e => setBg(e.target.value)}
-              style={{ width: '100%', padding: '0.9rem', border: '2px solid #e2e8f0', borderRadius: '12px', fontWeight: '800', fontSize: '0.9rem', background: '#fff', outline: 'none' }}
+              style={{
+                width: '100%',
+                padding: '0.75rem 1rem',
+                border: '1.5px solid #e2e8f0',
+                borderRadius: '10px',
+                fontWeight: '700',
+                fontSize: '0.88rem',
+                color: '#0f172a',
+                background: '#ffffff',
+                outline: 'none',
+                cursor: 'pointer'
+              }}
             >
-              <option value="gold">Festive Gold & Black (தங்க நிறம் - Recommended)</option>
-              <option value="red">Deep Red & Gold (தீபாவளி சிவப்பு நிறம்)</option>
-              <option value="navy">Royal Navy & Gold (அடர் நீல நிறம்)</option>
-              <option value="emerald">Emerald Green & White (பச்சை நிறம்)</option>
+              <option value="gold">Festive Amber Gold & Navy (Recommended)</option>
+              <option value="navy">Royal Navy & Gold Accent</option>
+              <option value="red">Deep Crimson Red & Gold</option>
+              <option value="emerald">Emerald Green & White</option>
             </select>
           </div>
 
           <div>
-            <label htmlFor="ticker_speed_select" style={{ fontSize: '0.72rem', fontWeight: '900', color: '#64748b', letterSpacing: '1px', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
-              ⏩ Scroll Speed
+            <label htmlFor="ticker_speed_select" style={{ fontSize: '0.72rem', fontWeight: '800', color: '#475569', letterSpacing: '0.8px', textTransform: 'uppercase', display: 'block', marginBottom: '8px' }}>
+              Marquee Scroll Speed
             </label>
             <select
               id="ticker_speed_select"
               value={speed}
               onChange={e => setSpeed(e.target.value)}
-              style={{ width: '100%', padding: '0.9rem', border: '2px solid #e2e8f0', borderRadius: '12px', fontWeight: '800', fontSize: '0.9rem', background: '#fff', outline: 'none' }}
+              style={{
+                width: '100%',
+                padding: '0.75rem 1rem',
+                border: '1.5px solid #e2e8f0',
+                borderRadius: '10px',
+                fontWeight: '700',
+                fontSize: '0.88rem',
+                color: '#0f172a',
+                background: '#ffffff',
+                outline: 'none',
+                cursor: 'pointer'
+              }}
             >
-              <option value="35">Slow & Smooth (35s)</option>
-              <option value="25">Normal (25s - Standard)</option>
-              <option value="15">Fast (15s)</option>
+              <option value="35">Smooth & Relaxed (35 seconds)</option>
+              <option value="25">Standard Balanced (25 seconds)</option>
+              <option value="16">Active & Quick (16 seconds)</option>
             </select>
           </div>
         </div>
       </div>
 
-      {/* Live Interactive Preview Box */}
-      <div style={{ background: 'white', borderRadius: '24px', padding: '2rem', border: '1px solid #e2e8f0', marginBottom: '2.5rem' }}>
-        <h4 style={{ fontSize: '0.85rem', fontWeight: '900', letterSpacing: '1px', textTransform: 'uppercase', color: '#64748b', marginBottom: '1rem' }}>
-          👁️ Live Website Preview:
-        </h4>
+      {/* Live Storefront Preview (Mac OS Window Mockup) */}
+      <div style={{ background: '#ffffff', borderRadius: '20px', padding: '1.8rem 2.2rem', border: '1px solid #e2e8f0', marginBottom: '1.8rem', boxShadow: '0 4px 16px rgba(0,0,0,0.02)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '1rem' }}>
+          <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748b', letterSpacing: '0.8px', textTransform: 'uppercase' }}>
+            Live Website Header Preview
+          </span>
+        </div>
 
-        {active && text.trim() ? (
-          <div style={{ borderRadius: '14px', overflow: 'hidden', border: '2px dashed #cbd5e1' }}>
+        <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid #e2e8f0', boxShadow: '0 2px 10px rgba(0,0,0,0.04)' }}>
+          {/* Mock Browser Header Chrome */}
+          <div style={{ background: '#f1f5f9', padding: '8px 12px', display: 'flex', alignItems: 'center', gap: '6px', borderBottom: '1px solid #e2e8f0' }}>
+            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#ef4444', display: 'inline-block' }}></span>
+            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#f59e0b', display: 'inline-block' }}></span>
+            <span style={{ width: '10px', height: '10px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }}></span>
+            <span style={{ marginLeft: '12px', fontSize: '0.72rem', color: '#64748b', fontFamily: 'monospace' }}>www.akdurgaagencies.com</span>
+          </div>
+
+          {active && text.trim() ? (
             <div className={`offer-ticker-wrapper bg-${bg}`}>
               <div
                 className="offer-ticker-track"
@@ -4591,47 +5139,50 @@ const FreeOffersPanel = ({ settings, setSettings, fetchSettings, showToast }) =>
                 }}
               >
                 <div className="offer-ticker-item">
-                  <span>🎁 {text}</span>
+                  <span>{text}</span>
                   <span style={{ opacity: 0.6, margin: '0 25px' }}>✦</span>
                 </div>
                 <div className="offer-ticker-item">
-                  <span>🎁 {text}</span>
+                  <span>{text}</span>
                   <span style={{ opacity: 0.6, margin: '0 25px' }}>✦</span>
                 </div>
                 <div className="offer-ticker-item">
-                  <span>🎁 {text}</span>
-                  <span style={{ opacity: 0.6, margin: '0 25px' }}>✦</span>
-                </div>
-                <div className="offer-ticker-item">
-                  <span>🎁 {text}</span>
+                  <span>{text}</span>
                   <span style={{ opacity: 0.6, margin: '0 25px' }}>✦</span>
                 </div>
               </div>
             </div>
-          </div>
-        ) : (
-          <div style={{ background: '#f8fafc', padding: '1.5rem', borderRadius: '14px', textAlign: 'center', border: '2px dashed #cbd5e1', color: '#64748b', fontSize: '0.9rem', fontWeight: '700' }}>
-            {!active
-              ? '🔴 Offer bar is currently INACTIVE / OFF. It will NOT appear on the website.'
-              : '✏️ Offer text is empty. Enter text above to see it scroll.'}
-          </div>
-        )}
+          ) : (
+            <div style={{ background: '#f8fafc', padding: '1.2rem', textAlign: 'center', color: '#64748b', fontSize: '0.85rem', fontWeight: '600' }}>
+              {!active
+                ? 'Announcement bar is currently Paused (Disabled). It will not appear on the website.'
+                : 'Announcement message is empty. Enter your message above to see it previewed.'}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Submit / Save Bar */}
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+      {/* Save / Publish Action Bar */}
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
         <button
           type="button"
           onClick={() => handleSave()}
           disabled={isSaving}
-          className="btn-primary"
           style={{
-            flex: '1 1 240px', height: '58px', borderRadius: '14px',
-            background: savedSuccess ? '#16a34a' : '#8B0000',
-            fontSize: '1.05rem', fontWeight: '900', cursor: isSaving ? 'not-allowed' : 'pointer'
+            flex: '1 1 220px',
+            height: '50px',
+            borderRadius: '12px',
+            background: savedSuccess ? '#059669' : '#0a2e6b',
+            color: '#ffffff',
+            border: 'none',
+            fontSize: '0.95rem',
+            fontWeight: '800',
+            cursor: isSaving ? 'not-allowed' : 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: '0 4px 14px rgba(10, 46, 107, 0.2)'
           }}
         >
-          {isSaving ? '⏳ SAVING...' : savedSuccess ? '✅ PUBLISHED TO WEBSITE!' : '💾 SAVE & PUBLISH OFFER BAR'}
+          {isSaving ? 'Publishing Changes...' : savedSuccess ? '✓ Published to Storefront!' : 'Save & Publish Announcement'}
         </button>
 
         {active && (
@@ -4639,12 +5190,18 @@ const FreeOffersPanel = ({ settings, setSettings, fetchSettings, showToast }) =>
             type="button"
             onClick={handleQuickDisable}
             style={{
-              padding: '0 1.8rem', height: '58px', borderRadius: '14px',
-              background: '#fef2f2', border: '2px solid #fecaca',
-              color: '#dc2626', fontWeight: '800', cursor: 'pointer', fontSize: '0.95rem'
+              padding: '0 1.4rem',
+              height: '50px',
+              borderRadius: '12px',
+              background: '#fef2f2',
+              border: '1px solid #fecaca',
+              color: '#dc2626',
+              fontWeight: '700',
+              cursor: 'pointer',
+              fontSize: '0.88rem'
             }}
           >
-            🛑 Turn Off Bar Now
+            Pause Announcement
           </button>
         )}
       </div>

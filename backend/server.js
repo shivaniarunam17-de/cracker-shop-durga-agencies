@@ -322,6 +322,35 @@ async function initDB() {
       console.error("Migration error:", e);
     }
 
+    // Auto-Deduplicate products if past CSV imports created duplicate rows
+    try {
+      const [dups] = await db.query(`
+        SELECT LOWER(TRIM(name)) as cleanName, COUNT(*) as cnt 
+        FROM products 
+        GROUP BY cleanName 
+        HAVING cnt > 1
+      `);
+      if (dups && dups.length > 0) {
+        console.log(`🧹 Detected ${dups.length} duplicate product names. Cleaning up duplicates...`);
+        for (const d of dups) {
+          const [matching] = await db.query(
+            "SELECT id, image, costPrice FROM products WHERE LOWER(TRIM(name)) = ? ORDER BY (image != '' AND image IS NOT NULL) DESC, costPrice DESC, id ASC",
+            [d.cleanName]
+          );
+          if (matching.length > 1) {
+            const keepId = matching[0].id;
+            const deleteIds = matching.slice(1).map(m => m.id);
+            for (const delId of deleteIds) {
+              await db.execute("DELETE FROM products WHERE id = ?", [delId]);
+            }
+            console.log(`   Cleaned duplicates for "${d.cleanName}": kept ID ${keepId}, removed ${deleteIds.length} copies`);
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Deduplication error:", e.message);
+    }
+
   } catch (err) {
     console.error('❌ Database Initialization Failed. Retrying in 10 seconds...', err.message);
     if (!db) {
@@ -350,18 +379,37 @@ app.get('/api/ping', (req, res) => res.send('pong'));
 // 0. Keep-alive Ping Endpoint
 app.get('/api/ping', (req, res) => res.status(200).send('pong'));
 
-// 1. Get all products
+// 1. Get all products (Public route - strictly hides Wholesale Cost Price & Margins from public customers)
 app.get('/api/products', async (req, res) => {
   try {
-    // Return from cache if valid
+    // Check if requester is authenticated admin
+    const authHeader = req.headers.authorization;
+    let isAdmin = false;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const decoded = verifyToken(authHeader.split(' ')[1]);
+      if (decoded && decoded.role === 'admin') isAdmin = true;
+    }
+
     if (productsCache && (Date.now() - lastCacheTime < CACHE_DURATION)) {
-      return res.json(productsCache);
+      if (isAdmin) {
+        return res.json(productsCache);
+      } else {
+        // Strip costPrice so public customers NEVER see wholesale buying price
+        const publicProducts = productsCache.map(({ costPrice, ...rest }) => rest);
+        return res.json(publicProducts);
+      }
     }
 
     const [rows] = await db.query('SELECT * FROM products');
     productsCache = rows; // Store in cache
     lastCacheTime = Date.now();
-    res.json(rows);
+
+    if (isAdmin) {
+      res.json(rows);
+    } else {
+      const publicProducts = rows.map(({ costPrice, ...rest }) => rest);
+      res.json(publicProducts);
+    }
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -478,7 +526,7 @@ app.patch('/api/admin/orders/:id/invoice', authenticateAdmin, async (req, res) =
   }
 });
 
-// 4. Get Bill by billNumber or orderId
+// 4. Get Bill by billNumber or orderId (Public route - hides internal paidAmount and costPrice)
 app.get('/api/bill/:billNumber', async (req, res) => {
   try {
     const term = req.params.billNumber.trim();
@@ -491,7 +539,11 @@ app.get('/api/bill/:billNumber', async (req, res) => {
     const order = orders[0];
     const [items] = await db.query('SELECT * FROM order_items WHERE orderId = ?', [order.id]);
 
-    res.json({ ...order, items });
+    // Strip internal admin fields so customers never see wholesale buying price or admin collection tracking
+    const { paidAmount, ...publicOrder } = order;
+    const publicItems = items.map(({ costPrice, ...itRest }) => itRest);
+
+    res.json({ ...publicOrder, items: publicItems });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -680,10 +732,12 @@ app.patch('/api/admin/products/:id', authenticateAdmin, async (req, res) => {
   }
 });
 
-// 9. Admin: Upload CSV (Bulk Add/Update)
+// 9. Admin: Upload CSV (Bulk Add/Update with Smart Deduplication & Upsert)
 app.post('/api/admin/upload-csv', authenticateAdmin, uploadLocal.single('file'), async (req, res) => {
-  const filePath = req.file.path;
-  const productsToUpdate = [];
+  const filePath = req.file?.path;
+  if (!filePath) return res.status(400).json({ error: "No CSV file uploaded." });
+
+  const rows = [];
   let errorMsg = null;
 
   fs.createReadStream(filePath)
@@ -692,48 +746,230 @@ app.post('/api/admin/upload-csv', authenticateAdmin, uploadLocal.single('file'),
       const keys = Object.keys(data);
       const findKey = (str) => keys.find(k => k.toLowerCase().replace(/[^a-z0-9]/g, '') === str.toLowerCase().replace(/[^a-z0-9]/g, ''));
 
-      const name = data[findKey('name')];
+      const rawName = data[findKey('name')];
+      if (!rawName) return;
+
+      const name = String(rawName).trim().replace(/\s+/g, ' ');
       if (!name) return;
 
       try {
-        const fixedPrice = parseFloat(data[findKey('price')] || data[findKey('realRate')] || data[findKey('mrp')] || 0);
-        const offer = parseInt(data[findKey('offer')] || data[findKey('discount')] || 0);
-        const fakeMRP = (offer > 0 && offer < 100) ? Math.round(fixedPrice / (1 - (offer / 100))) : fixedPrice;
-        const category = data[findKey('category')] || 'General';
-        const image = data[findKey('image')] || '';
-        const stock = parseInt(data[findKey('stock')] || 100);
+        const fixedPrice = parseFloat(data[findKey('price')] || data[findKey('realRate')] || data[findKey('sellingPrice')] || data[findKey('mrp')] || 0);
+        const offer = parseInt(data[findKey('offer')] || data[findKey('discount')] || 0, 10);
+        const rawMRP = parseFloat(data[findKey('originalPrice')] || data[findKey('mrp')] || 0);
+        const fakeMRP = rawMRP > fixedPrice ? rawMRP : (offer > 0 && offer < 100 ? Math.round(fixedPrice / (1 - (offer / 100))) : fixedPrice);
+        const category = (data[findKey('category')] || 'General').trim();
+        const image = (data[findKey('image')] || '').trim();
+        const stock = parseInt(data[findKey('stock')] || 100, 10);
+        const costPrice = parseFloat(data[findKey('costPrice')] || data[findKey('cp')] || data[findKey('buyRate')] || 0);
 
-        productsToUpdate.push([name, category, fixedPrice, fakeMRP, offer, image, stock]);
+        rows.push({ name, category, fixedPrice, fakeMRP, offer, image, stock, costPrice });
       } catch (err) {
         errorMsg = `Error in row for product "${name}". Check prices.`;
       }
     })
     .on('end', async () => {
       try {
-        if (errorMsg) return res.status(400).json({ error: errorMsg });
-        if (productsToUpdate.length === 0) return res.status(400).json({ error: "No valid product names found in CSV." });
+        if (errorMsg) {
+          try { fs.unlinkSync(filePath); } catch (e) { }
+          return res.status(400).json({ error: errorMsg });
+        }
+        if (rows.length === 0) {
+          try { fs.unlinkSync(filePath); } catch (e) { }
+          return res.status(400).json({ error: "No valid product names found in CSV." });
+        }
 
-        console.log(`Processing: ${productsToUpdate.length} rows`);
-        const query = `
-          INSERT INTO products (name, category, price, originalPrice, offer, image, stock) 
-          VALUES ? 
-          ON DUPLICATE KEY UPDATE 
-          category=VALUES(category), 
-          price=VALUES(price), 
-          originalPrice=VALUES(originalPrice), 
-          offer=VALUES(offer), 
-          stock=VALUES(stock)
-        `;
-        await db.query(query, [productsToUpdate]);
+        console.log(`Processing CSV Master Sync for ${rows.length} rows...`);
+        const [existingRows] = await db.query('SELECT id, name, image, costPrice FROM products');
+        const existingMap = new Map();
+        for (const p of existingRows) {
+          if (p.name) existingMap.set(p.name.trim().toLowerCase().replace(/\s+/g, ' '), p);
+        }
+
+        let updatedCount = 0;
+        let addedCount = 0;
+
+        for (const item of rows) {
+          const key = item.name.toLowerCase();
+          if (existingMap.has(key)) {
+            const ex = existingMap.get(key);
+            // Update existing product without creating duplicate
+            const finalImage = item.image || ex.image || '';
+            const finalCost = item.costPrice > 0 ? item.costPrice : (ex.costPrice || 0);
+
+            await db.execute(
+              'UPDATE products SET category = ?, price = ?, originalPrice = ?, offer = ?, stock = ?, image = ?, costPrice = ? WHERE id = ?',
+              [item.category, item.fixedPrice, item.fakeMRP, item.offer, item.stock, finalImage, finalCost, ex.id]
+            );
+            updatedCount++;
+          } else {
+            // Add new product
+            const [insertResult] = await db.execute(
+              'INSERT INTO products (name, category, price, originalPrice, offer, image, stock, costPrice) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+              [item.name, item.category, item.fixedPrice, item.fakeMRP, item.offer, item.image, item.stock, item.costPrice || 0]
+            );
+            existingMap.set(key, { id: insertResult.insertId, name: item.name, image: item.image, costPrice: item.costPrice });
+            addedCount++;
+          }
+        }
 
         productsCache = null; // Clear cache
-        fs.unlinkSync(filePath);
-        res.json({ message: 'Sync Successful!', count: productsToUpdate.length });
+        try { fs.unlinkSync(filePath); } catch (e) { }
+
+        res.json({
+          message: `Master Sync Complete! Updated ${updatedCount} existing crackers, Added ${addedCount} new crackers. Zero duplicates!`,
+          count: rows.length,
+          updatedCount,
+          addedCount
+        });
       } catch (err) {
-        console.error("DB Error:", err);
+        console.error("DB CSV Error:", err);
+        try { fs.unlinkSync(filePath); } catch (e) { }
         res.status(500).json({ error: `Database Error: ${err.message}` });
       }
     });
+});
+
+// 9b. Admin: Export Master Catalog CSV (for Excel editing with current prices & IDs)
+app.get('/api/admin/export-csv', authenticateAdmin, async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT id, name, category, price, originalPrice, offer, stock, costPrice FROM products ORDER BY category, id');
+    const headers = ['ID', 'Product Name', 'Category', 'Selling Price (Rs)', 'MRP (Rs)', 'Discount %', 'Stock Qty', 'Wholesale Cost Price (CP)'];
+    const csvLines = [headers.join(',')];
+    for (const r of rows) {
+      const line = [
+        r.id,
+        `"${String(r.name).replace(/"/g, '""')}"`,
+        `"${String(r.category || '').replace(/"/g, '""')}"`,
+        r.price || 0,
+        r.originalPrice || 0,
+        r.offer || 0,
+        r.stock ?? 100,
+        r.costPrice || 0
+      ];
+      csvLines.push(line.join(','));
+    }
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename=Durga_Agencies_Price_List_2026.csv`);
+    res.send("\uFEFF" + csvLines.join('\r\n'));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 9c. Admin: Get Customer Leads & Contacts (Aggregated by Unique Phone/Customer)
+app.get('/api/admin/customers', authenticateAdmin, async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM orders ORDER BY orderDate DESC');
+    const customerMap = new Map();
+    for (const o of rows) {
+      const phone = (o.phone || '').trim().replace(/\D/g, '');
+      const key = phone.length === 10 ? phone : (o.customerName || `order_${o.id}`).trim().toLowerCase();
+
+      if (!customerMap.has(key)) {
+        customerMap.set(key, {
+          id: key,
+          name: o.customerName || 'Customer',
+          phone: phone,
+          place: o.place || '',
+          state: o.state || 'Tamil Nadu',
+          address: o.address || '',
+          totalOrders: 1,
+          totalSpent: parseFloat(o.totalAmount || 0),
+          lastOrderDate: o.orderDate,
+          lastBillNo: o.billNumber || '',
+          orderTypes: [o.orderType || 'online']
+        });
+      } else {
+        const c = customerMap.get(key);
+        c.totalOrders += 1;
+        c.totalSpent += parseFloat(o.totalAmount || 0);
+        if (!c.orderTypes.includes(o.orderType || 'online')) c.orderTypes.push(o.orderType || 'online');
+        if (!c.place && o.place) c.place = o.place;
+        if (!c.address && o.address) c.address = o.address;
+        if (new Date(o.orderDate) > new Date(c.lastOrderDate)) {
+          c.lastOrderDate = o.orderDate;
+          c.lastBillNo = o.billNumber || c.lastBillNo;
+        }
+      }
+    }
+    res.json(Array.from(customerMap.values()));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 9d. Admin: Export Customer Directory to CSV (for Next Year Diwali Marketing & WhatsApp)
+app.get('/api/admin/export-customers', authenticateAdmin, async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM orders ORDER BY orderDate DESC');
+    const customerMap = new Map();
+    for (const o of rows) {
+      const phone = (o.phone || '').trim().replace(/\D/g, '');
+      const key = phone.length === 10 ? phone : (o.customerName || `order_${o.id}`).trim().toLowerCase();
+
+      if (!customerMap.has(key)) {
+        customerMap.set(key, {
+          name: o.customerName || 'Customer',
+          phone: phone,
+          place: o.place || '',
+          state: o.state || 'Tamil Nadu',
+          address: o.address || '',
+          totalOrders: 1,
+          totalSpent: parseFloat(o.totalAmount || 0),
+          lastOrderDate: o.orderDate,
+          lastBillNo: o.billNumber || '',
+          orderTypes: new Set([o.orderType || 'online'])
+        });
+      } else {
+        const c = customerMap.get(key);
+        c.totalOrders += 1;
+        c.totalSpent += parseFloat(o.totalAmount || 0);
+        c.orderTypes.add(o.orderType || 'online');
+        if (!c.place && o.place) c.place = o.place;
+        if (!c.address && o.address) c.address = o.address;
+        if (new Date(o.orderDate) > new Date(c.lastOrderDate)) {
+          c.lastOrderDate = o.orderDate;
+          c.lastBillNo = o.billNumber || c.lastBillNo;
+        }
+      }
+    }
+
+    const headers = [
+      'Customer Name',
+      'Mobile Number (WhatsApp)',
+      'Town / City',
+      'State',
+      'Delivery Address',
+      'Total Orders Placed',
+      'Total Amount Spent (Rs)',
+      'Last Order Date',
+      'Last Bill Number',
+      'Channel'
+    ];
+
+    const csvLines = [headers.join(',')];
+    for (const c of customerMap.values()) {
+      const line = [
+        `"${String(c.name).replace(/"/g, '""')}"`,
+        `"${c.phone}"`,
+        `"${String(c.place).replace(/"/g, '""')}"`,
+        `"${String(c.state).replace(/"/g, '""')}"`,
+        `"${String(c.address).replace(/"/g, '""')}"`,
+        c.totalOrders,
+        Math.round(c.totalSpent),
+        c.lastOrderDate ? new Date(c.lastOrderDate).toLocaleDateString('en-IN') : '',
+        `"${c.lastBillNo}"`,
+        `"${Array.from(c.orderTypes).join(', ')}"`
+      ];
+      csvLines.push(line.join(','));
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename=Durga_Agencies_Customer_Contacts_${new Date().toISOString().slice(0, 10)}.csv`);
+    res.send("\uFEFF" + csvLines.join('\r\n'));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // 10. Admin: Bulk Link Images (Magic Photo Match)
