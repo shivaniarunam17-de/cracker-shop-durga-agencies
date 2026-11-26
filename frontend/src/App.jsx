@@ -376,11 +376,21 @@ const App = () => {
     fetchProducts();
     fetchSettings();
     fetchSessionStatus();
-    const hash = window.location.hash;
-    if (window.location.pathname === '/admin' || hash === '#/admin') {
+    const path = window.location.pathname.replace(/^\/+/, '');
+    const hash = window.location.hash.replace(/^#\/?/, '');
+    const route = path || hash;
+    if (route === 'admin') {
       setView('admin');
-    } else if (hash.startsWith('#/')) {
-      setView(hash.replace('#/', ''));
+    } else if (route === 'cart') {
+      setView('cart');
+    } else if (route === 'wishlist') {
+      setView('wishlist');
+    } else {
+      setView('shop');
+    }
+    // Clean up any ugly hash in the address bar immediately
+    if (window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname || '/');
     }
 
     // Set up Axios interceptors for handling admin authentication headers globally
@@ -416,19 +426,17 @@ const App = () => {
     };
   }, []);
 
+  // Handle browser Back / Forward navigation cleanly without hash
   useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash;
-      if (hash === '#/admin') {
-        setView('admin');
-      } else if (hash.startsWith('#/')) {
-        setView(hash.replace('#/', ''));
-      } else {
-        setView('shop');
-      }
+    const handlePopState = () => {
+      const path = window.location.pathname.replace(/^\/+/, '');
+      if (path === 'admin') setView('admin');
+      else if (path === 'cart') setView('cart');
+      else if (path === 'wishlist') setView('wishlist');
+      else setView('shop');
     };
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   const isInitialMount = useRef(true);
@@ -437,14 +445,9 @@ const App = () => {
       isInitialMount.current = false;
       return;
     }
-    const currentHash = window.location.hash;
-    const expectedHash = view === 'shop' ? '' : `#/${view}`;
-    if (currentHash !== expectedHash) {
-      if (expectedHash === '') {
-        window.history.replaceState(null, '', window.location.pathname);
-      } else {
-        window.location.hash = expectedHash;
-      }
+    const targetPath = view === 'shop' ? '/' : `/${view}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
     }
   }, [view]);
 
@@ -938,7 +941,7 @@ const App = () => {
                 <a href="#" className="mobile-nav-link" onClick={(e) => { e.preventDefault(); setView('cart'); setMobileMenuOpen(false); }}>
                   🛒 Cart ({cart.reduce((s, i) => s + i.qty, 0)} items)
                 </a>
-                <a href="#/admin" className="mobile-nav-link" onClick={(e) => { e.preventDefault(); setView('admin'); window.location.hash = '#/admin'; setMobileMenuOpen(false); }}>
+                <a href="/admin" className="mobile-nav-link" onClick={(e) => { e.preventDefault(); setView('admin'); setMobileMenuOpen(false); }}>
                   🔐 Admin Portal
                 </a>
               </div>
@@ -1715,7 +1718,7 @@ const App = () => {
                   <li><a href="#" className="footer-link" onClick={() => setView('shop')}>Shipping Policy</a></li>
                   <li><a href="#" className="footer-link" onClick={() => setView('shop')}>Returns & Refunds</a></li>
                   <li><a href="#" className="footer-link" onClick={() => setView('shop')}>Privacy Policy</a></li>
-                  <li><a href="#/admin" className="footer-link" onClick={(e) => { e.preventDefault(); setView('admin'); window.location.hash = '#/admin'; }}>🔐 Admin Portal</a></li>
+                  <li><a href="/admin" className="footer-link" onClick={(e) => { e.preventDefault(); setView('admin'); }}>🔐 Admin Portal</a></li>
                 </ul>
               </div>
 
