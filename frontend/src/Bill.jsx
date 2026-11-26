@@ -196,11 +196,11 @@ const Bill = ({ bill, onClose }) => {
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>BILL ${invoiceNo}</title>
+  <title></title>
   <style>
     @page {
       size: A4 portrait;
-      margin: 10mm 8mm;
+      margin: 0 !important;
     }
     *, *::before, *::after {
       box-sizing: border-box;
@@ -217,8 +217,13 @@ const Bill = ({ bill, onClose }) => {
       width: 100%;
     }
     @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0 !important;
+      }
       body {
-        padding: 0 !important;
+        margin: 0 !important;
+        padding: 6mm 6mm !important;
       }
       .no-print-bar {
         display: none !important;

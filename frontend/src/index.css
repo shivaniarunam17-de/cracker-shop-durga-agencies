@@ -2380,3 +2380,15 @@ footer {
     transform: translateX(-50%);
   }
 }
+
+/* --- PRINT RULES: REMOVE BROWSER URL, DATE & TITLE --- */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0 !important;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
