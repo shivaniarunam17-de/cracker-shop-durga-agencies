@@ -3078,6 +3078,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
   const [typeFilter, setTypeFilter] = useState('all'); // 'all' | 'walkin' | 'online'
   const [selectedBill, setSelectedBill] = useState(null);
   const [costEdits, setCostEdits] = useState({});
+  const [paidEdits, setPaidEdits] = useState({});
   const [isSavingBulk, setIsSavingBulk] = useState(false);
   const [productSearch, setProductSearch] = useState('');
 
@@ -3107,12 +3108,17 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
     return sp * 0.6;
   };
 
-  // 2. Calculate profit metrics for each bill
+  // 2. Calculate profit & paid metrics for each bill based on actual typed paid amount!
   const billsWithProfit = useMemo(() => {
     return orders.map(ord => {
       const items = ord.items || [];
       let billCost = 0;
-      const billRevenue = parseFloat(ord.totalAmount) || 0;
+      const billTotal = parseFloat(ord.totalAmount) || 0;
+
+      // User constraint: Calculation MUST be strictly based on actual entered paidAmount!
+      const hasPaid = ord.paidAmount !== null && ord.paidAmount !== undefined && ord.paidAmount !== '';
+      const actualPaid = hasPaid ? parseFloat(ord.paidAmount) : 0;
+      const balanceDue = Math.max(0, billTotal - actualPaid);
 
       const itemsDetailed = items.map(it => {
         const qty = parseInt(it.qty, 10) || 1;
@@ -3136,18 +3142,22 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
       });
 
       // If order had no items or totalAmount was manual:
-      if (billCost === 0 && billRevenue > 0 && items.length === 0) {
-        billCost = billRevenue * 0.6;
+      if (billCost === 0 && billTotal > 0 && items.length === 0) {
+        billCost = billTotal * 0.6;
       }
 
-      const billProfit = billRevenue - billCost;
-      const margin = billRevenue > 0 ? (billProfit / billRevenue) * 100 : 0;
+      // Realized Profit = Actual Paid - Wholesale Cost
+      const billProfit = hasPaid ? (actualPaid - billCost) : 0;
+      const margin = actualPaid > 0 ? (billProfit / actualPaid) * 100 : 0;
 
       return {
         ...ord,
         itemsDetailed,
+        billTotal,
+        hasPaid,
+        actualPaid,
+        balanceDue,
         billCost,
-        billRevenue,
         billProfit,
         margin
       };
@@ -3168,11 +3178,85 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
     });
   }, [billsWithProfit, search, typeFilter]);
 
-  // 3. Overall Totals
-  const totalRevenue = useMemo(() => filteredBills.reduce((s, b) => s + b.billRevenue, 0), [filteredBills]);
+  // 3. Overall Dashboard Totals
+  const totalBilled = useMemo(() => filteredBills.reduce((s, b) => s + b.billTotal, 0), [filteredBills]);
+  const totalActualPaid = useMemo(() => filteredBills.reduce((s, b) => s + b.actualPaid, 0), [filteredBills]);
+  const totalBalanceDue = useMemo(() => filteredBills.reduce((s, b) => s + b.balanceDue, 0), [filteredBills]);
   const totalCost = useMemo(() => filteredBills.reduce((s, b) => s + b.billCost, 0), [filteredBills]);
-  const totalProfit = totalRevenue - totalCost;
-  const overallMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+  // Net Realized Profit = Cash Received - Total Wholesale Cost of those orders
+  const totalRealizedProfit = totalActualPaid - totalCost;
+  const overallRealizedMargin = totalActualPaid > 0 ? (totalRealizedProfit / totalActualPaid) * 100 : 0;
+
+  // Handle Save Paid Amount
+  const handleSavePaidAmount = async (bill, customVal) => {
+    const oid = bill.id || bill._id;
+    const rawVal = customVal !== undefined ? customVal : (paidEdits[oid] !== undefined ? paidEdits[oid] : bill.paidAmount);
+    const parsedVal = (rawVal === null || rawVal === '' || rawVal === undefined) ? null : parseFloat(rawVal);
+    
+    bill.paidAmount = parsedVal;
+    const token = localStorage.getItem('adminToken');
+
+    try {
+      await axios.patch(`${API_BASE}/admin/orders/${oid}/paid-amount`, { paidAmount: parsedVal }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      // Also update localDemoOrders in localStorage
+      try {
+        const local = JSON.parse(localStorage.getItem('localDemoOrders') || '[]');
+        const updated = local.map(o => (o.id === oid || o.billNumber === bill.billNumber) ? { ...o, paidAmount: parsedVal } : o);
+        localStorage.setItem('localDemoOrders', JSON.stringify(updated));
+      } catch (err) { }
+
+      if (showToast) showToast(`✅ Bill ${bill.billNumber}: Paid amount set to ₹${parsedVal !== null ? parsedVal : 0}`);
+      if (fetchOrders) fetchOrders();
+    } catch (e) {
+      // Local fallback
+      try {
+        const local = JSON.parse(localStorage.getItem('localDemoOrders') || '[]');
+        const updated = local.map(o => (o.id === oid || o.billNumber === bill.billNumber) ? { ...o, paidAmount: parsedVal } : o);
+        localStorage.setItem('localDemoOrders', JSON.stringify(updated));
+      } catch (err) { }
+      if (showToast) showToast(`✅ Bill ${bill.billNumber}: Paid amount set to ₹${parsedVal !== null ? parsedVal : 0}`);
+      if (fetchOrders) fetchOrders();
+    }
+  };
+
+  // Handle Clear / Delete Paid Amount
+  const handleClearPaidAmount = async (bill) => {
+    if (!window.confirm(`Clear payment entry for Bill #${bill.billNumber}? It will reset to unpaid.`)) return;
+    const oid = bill.id || bill._id;
+    setPaidEdits(prev => ({ ...prev, [oid]: '' }));
+    bill.paidAmount = null;
+    const token = localStorage.getItem('adminToken');
+
+    try {
+      await axios.patch(`${API_BASE}/admin/orders/${oid}/paid-amount`, { paidAmount: null }, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      try {
+        const local = JSON.parse(localStorage.getItem('localDemoOrders') || '[]');
+        const updated = local.map(o => (o.id === oid || o.billNumber === bill.billNumber) ? { ...o, paidAmount: null } : o);
+        localStorage.setItem('localDemoOrders', JSON.stringify(updated));
+      } catch (err) { }
+      if (showToast) showToast(`🗑️ Bill #${bill.billNumber}: Paid amount cleared!`);
+      if (fetchOrders) fetchOrders();
+    } catch (e) {
+      try {
+        const local = JSON.parse(localStorage.getItem('localDemoOrders') || '[]');
+        const updated = local.map(o => (o.id === oid || o.billNumber === bill.billNumber) ? { ...o, paidAmount: null } : o);
+        localStorage.setItem('localDemoOrders', JSON.stringify(updated));
+      } catch (err) { }
+      if (showToast) showToast(`🗑️ Bill #${bill.billNumber}: Paid amount cleared!`);
+      if (fetchOrders) fetchOrders();
+    }
+  };
+
+  // Quick 1-click Set Full Payment
+  const handleSetFullPaid = (bill) => {
+    const fullAmount = bill.billTotal;
+    setPaidEdits(prev => ({ ...prev, [bill.id || bill._id]: fullAmount }));
+    handleSavePaidAmount(bill, fullAmount);
+  };
 
   // Filtered products for Cost Rate Manager
   const filteredProducts = useMemo(() => {
@@ -3245,115 +3329,142 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
       {/* TOP KPI SUMMARY CARDS */}
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-        gap: '1.5rem'
+        gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+        gap: '1.2rem'
       }}>
-        {/* Revenue Card */}
+        {/* Total Billed Card */}
         <div style={{
           background: '#ffffff',
           borderRadius: '20px',
-          padding: '1.8rem',
+          padding: '1.5rem',
           border: '1px solid #e2e8f0',
           boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px'
+          gap: '6px'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Customer Paid (மொத்த வசூல்)
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Total Billed (பில் மதிப்பு)
             </span>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
-              <Receipt size={22} />
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#eff6ff', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#2563eb' }}>
+              <Receipt size={18} />
             </div>
           </div>
-          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#0a2e6b' }}>
-            ₹{totalRevenue.toLocaleString('en-IN')}
+          <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#0a2e6b' }}>
+            ₹{totalBilled.toLocaleString('en-IN')}
           </span>
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '700' }}>
-            Total revenue from {filteredBills.length} orders
+          <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: '700' }}>
+            Across {filteredBills.length} orders
           </span>
         </div>
 
-        {/* Cost Price Card */}
+        {/* Cash Collected Card */}
         <div style={{
           background: '#ffffff',
           borderRadius: '20px',
-          padding: '1.8rem',
+          padding: '1.5rem',
+          border: '2px solid #10b981',
+          boxShadow: '0 6px 25px rgba(16, 185, 129, 0.1)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#065f46', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Actual Paid (கைக்கு வந்த வசூல்)
+            </span>
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#059669' }}>
+              <DollarSign size={18} />
+            </div>
+          </div>
+          <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#059669' }}>
+            ₹{totalActualPaid.toLocaleString('en-IN')}
+          </span>
+          <span style={{ fontSize: '0.74rem', color: '#059669', fontWeight: '800' }}>
+            Strictly calculated from admin entries
+          </span>
+        </div>
+
+        {/* Customer Balance Due Card */}
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '20px',
+          padding: '1.5rem',
+          border: '1px solid #fed7aa',
+          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#9a3412', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Balance Due (வர வேண்டிய பாக்கி)
+            </span>
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#fff7ed', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ea580c' }}>
+              <AlertCircle size={18} />
+            </div>
+          </div>
+          <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#c2410c' }}>
+            ₹{totalBalanceDue.toLocaleString('en-IN')}
+          </span>
+          <span style={{ fontSize: '0.74rem', color: '#ea580c', fontWeight: '700' }}>
+            Pending payment collection
+          </span>
+        </div>
+
+        {/* Wholesale Buy Cost Card */}
+        <div style={{
+          background: '#ffffff',
+          borderRadius: '20px',
+          padding: '1.5rem',
           border: '1px solid #e2e8f0',
           boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px'
+          gap: '6px'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               Buy Cost (வாங்கிய விலை)
             </span>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
-              <Package size={22} />
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: '#fef3c7', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#d97706' }}>
+              <Package size={18} />
             </div>
           </div>
-          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#78350f' }}>
+          <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#78350f' }}>
             ₹{Math.round(totalCost).toLocaleString('en-IN')}
           </span>
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '700' }}>
-            Total wholesale purchase expenditure
+          <span style={{ fontSize: '0.74rem', color: '#94a3b8', fontWeight: '700' }}>
+            Total wholesale purchase cost
           </span>
         </div>
 
-        {/* Net Profit Card */}
+        {/* Realized Net Profit Card */}
         <div style={{
           background: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)',
           borderRadius: '20px',
-          padding: '1.8rem',
+          padding: '1.5rem',
           border: '1px solid #059669',
           boxShadow: '0 10px 30px rgba(4, 120, 87, 0.25)',
           display: 'flex',
           flexDirection: 'column',
-          gap: '8px',
+          gap: '6px',
           color: '#ffffff'
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#a7f3d0', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Net Profit (நிகர லாபம்)
+            <span style={{ fontSize: '0.75rem', fontWeight: '800', color: '#a7f3d0', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Realized Profit (உண்மை லாபம்)
             </span>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
-              <TrendingUp size={22} />
+            <div style={{ width: '36px', height: '36px', borderRadius: '10px', background: 'rgba(255,255,255,0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff' }}>
+              <TrendingUp size={18} />
             </div>
           </div>
-          <span style={{ fontSize: '2.2rem', fontWeight: '900', color: '#ffffff' }}>
-            +₹{Math.round(totalProfit).toLocaleString('en-IN')}
+          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#ffffff' }}>
+            {totalRealizedProfit >= 0 ? `+₹${Math.round(totalRealizedProfit).toLocaleString('en-IN')}` : `-₹${Math.round(Math.abs(totalRealizedProfit)).toLocaleString('en-IN')}`}
           </span>
-          <span style={{ fontSize: '0.78rem', color: '#d1fae5', fontWeight: '700' }}>
-            Net earnings saved after wholesale buy rate
-          </span>
-        </div>
-
-        {/* Margin % Card */}
-        <div style={{
-          background: '#ffffff',
-          borderRadius: '20px',
-          padding: '1.8rem',
-          border: '1px solid #e2e8f0',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.03)',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px'
-        }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-              Profit Margin (லாப சதவீதம்)
-            </span>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#059669' }}>
-              <Percent size={22} />
-            </div>
-          </div>
-          <span style={{ fontSize: '2rem', fontWeight: '900', color: '#059669' }}>
-            {overallMargin.toFixed(1)}%
-          </span>
-          <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontWeight: '700' }}>
-            Average profit ratio across all sales
+          <span style={{ fontSize: '0.74rem', color: '#d1fae5', fontWeight: '700' }}>
+            Actual Paid minus Total Wholesale Cost
           </span>
         </div>
       </div>
@@ -3377,7 +3488,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
             transition: 'all 0.2s'
           }}
         >
-          <Receipt size={18} /> பில் வாரியாக லாபம் (Bill-by-Bill Breakdown)
+          <Receipt size={18} /> பில் வாரியாக வசூல் & லாபம் (Bill Collection & Realized Profit)
         </button>
 
         <button
@@ -3401,7 +3512,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
         </button>
       </div>
 
-      {/* TAB 1: BILL-BY-BILL PROFIT BREAKDOWN */}
+      {/* TAB 1: BILL-BY-BILL PROFIT BREAKDOWN WITH TYPED PAID AMOUNT */}
       {subTab === 'bills' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           {/* Filters Bar */}
@@ -3458,14 +3569,16 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
                 <tr>
-                  <th style={{ padding: '1.2rem 1.5rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BILL / ORDER</th>
-                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>CUSTOMER</th>
-                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>ITEMS</th>
-                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>CUSTOMER PAID</th>
-                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BUY COST</th>
-                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>NET PROFIT</th>
-                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>MARGIN</th>
-                  <th style={{ padding: '1.2rem 1.5rem', textAlign: 'right', fontSize: '0.75rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>ACTION</th>
+                  <th style={{ padding: '1.2rem 1.2rem', fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BILL / ORDER</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>CUSTOMER</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BILL TOTAL</th>
+                  <th style={{ padding: '1.2rem 1.2rem', fontSize: '0.74rem', fontWeight: '800', color: '#065f46', textTransform: 'uppercase', background: '#ecfdf5' }}>
+                    ACTUAL PAID (வசூலான தொகை - TYPE / EDIT)
+                  </th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.74rem', fontWeight: '800', color: '#9a3412', textTransform: 'uppercase' }}>BALANCE DUE</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>BUY COST (CP)</th>
+                  <th style={{ padding: '1.2rem 1rem', fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>REALIZED PROFIT</th>
+                  <th style={{ padding: '1.2rem 1.2rem', textAlign: 'right', fontSize: '0.74rem', fontWeight: '800', color: '#64748b', textTransform: 'uppercase' }}>ACTION</th>
                 </tr>
               </thead>
               <tbody>
@@ -3476,86 +3589,186 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
                     </td>
                   </tr>
                 ) : (
-                  filteredBills.map(b => (
-                    <tr key={b.id || b.billNumber} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
-                      {/* Bill No & Date */}
-                      <td style={{ padding: '1.2rem 1.5rem' }}>
-                        <b style={{ color: '#0a2e6b', fontSize: '0.95rem' }}>{b.billNumber}</b>
-                        <span style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
-                          {b.orderDate ? new Date(b.orderDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Today'}
-                        </span>
-                      </td>
+                  filteredBills.map(b => {
+                    const oid = b.id || b._id;
+                    const editVal = paidEdits[oid] !== undefined ? paidEdits[oid] : (b.paidAmount !== null && b.paidAmount !== undefined ? b.paidAmount : '');
 
-                      {/* Customer */}
-                      <td style={{ padding: '1.2rem 1rem' }}>
-                        <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '0.9rem' }}>{b.customerName}</div>
-                        <div style={{ fontSize: '0.74rem', color: '#64748b' }}>
-                          {b.place || 'SIVAKASI'} {b.phone ? `• ${b.phone}` : ''}
-                        </div>
-                      </td>
+                    return (
+                      <tr key={oid || b.billNumber} style={{ borderBottom: '1px solid #f1f5f9', transition: 'background 0.2s' }}>
+                        {/* Bill No & Date */}
+                        <td style={{ padding: '1.2rem 1.2rem' }}>
+                          <b style={{ color: '#0a2e6b', fontSize: '0.92rem' }}>{b.billNumber}</b>
+                          <span style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
+                            {b.orderDate ? new Date(b.orderDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Today'}
+                          </span>
+                        </td>
 
-                      {/* Items Count */}
-                      <td style={{ padding: '1.2rem 1rem' }}>
-                        <span style={{ padding: '4px 10px', borderRadius: '8px', background: '#f1f5f9', fontWeight: '800', fontSize: '0.78rem', color: '#475569' }}>
-                          {(b.items || []).length} items
-                        </span>
-                      </td>
+                        {/* Customer */}
+                        <td style={{ padding: '1.2rem 1rem' }}>
+                          <div style={{ fontWeight: '800', color: '#1e293b', fontSize: '0.88rem' }}>{b.customerName}</div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                            {b.place || 'SIVAKASI'} {b.phone ? `• ${b.phone}` : ''}
+                          </div>
+                        </td>
 
-                      {/* Customer Paid */}
-                      <td style={{ padding: '1.2rem 1rem', fontWeight: '900', color: '#0a2e6b', fontSize: '1rem' }}>
-                        ₹{b.billRevenue.toLocaleString('en-IN')}
-                      </td>
+                        {/* Bill Total Amount */}
+                        <td style={{ padding: '1.2rem 1rem', fontWeight: '900', color: '#0a2e6b', fontSize: '0.98rem' }}>
+                          ₹{b.billTotal.toLocaleString('en-IN')}
+                        </td>
 
-                      {/* Wholesale Buy Cost */}
-                      <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: '#78350f', fontSize: '0.95rem' }}>
-                        ₹{Math.round(b.billCost).toLocaleString('en-IN')}
-                      </td>
+                        {/* ACTUAL PAID AMOUNT (ADMIN TYPE / EDIT / DELETE) */}
+                        <td style={{ padding: '1rem 1.2rem', background: '#fcfdfd' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', background: '#ffffff', border: '2px solid #10b981', borderRadius: '8px', padding: '2px 6px' }}>
+                              <span style={{ fontWeight: '900', color: '#059669', fontSize: '0.85rem' }}>₹</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                placeholder="Type Paid ₹"
+                                value={editVal}
+                                onChange={e => setPaidEdits({ ...paidEdits, [oid]: e.target.value })}
+                                onKeyDown={e => e.key === 'Enter' && handleSavePaidAmount(b)}
+                                style={{
+                                  width: '90px',
+                                  border: 'none',
+                                  background: 'transparent',
+                                  padding: '0.4rem 0.4rem',
+                                  fontWeight: '900',
+                                  fontSize: '0.92rem',
+                                  color: '#065f46',
+                                  outline: 'none'
+                                }}
+                              />
+                            </div>
 
-                      {/* Net Profit */}
-                      <td style={{ padding: '1.2rem 1rem' }}>
-                        <span style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '6px 12px',
-                          borderRadius: '8px',
-                          background: b.billProfit >= 0 ? '#ecfdf5' : '#fef2f2',
-                          color: b.billProfit >= 0 ? '#059669' : '#dc2626',
-                          fontWeight: '900',
-                          fontSize: '0.92rem'
-                        }}>
-                          {b.billProfit >= 0 ? `+₹${Math.round(b.billProfit).toLocaleString('en-IN')}` : `-₹${Math.round(Math.abs(b.billProfit)).toLocaleString('en-IN')}`}
-                        </span>
-                      </td>
+                            {/* Save Button */}
+                            <button
+                              onClick={() => handleSavePaidAmount(b)}
+                              title="Save Paid Amount"
+                              style={{
+                                padding: '0.45rem 0.7rem',
+                                borderRadius: '6px',
+                                background: '#059669',
+                                color: '#ffffff',
+                                border: 'none',
+                                fontWeight: '800',
+                                fontSize: '0.75rem',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              Save
+                            </button>
 
-                      {/* Margin % */}
-                      <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: '#059669', fontSize: '0.88rem' }}>
-                        {b.margin.toFixed(1)}%
-                      </td>
+                            {/* 1-Click Full Payment Button */}
+                            <button
+                              onClick={() => handleSetFullPaid(b)}
+                              title="Set Full Amount as Paid"
+                              style={{
+                                padding: '0.45rem 0.6rem',
+                                borderRadius: '6px',
+                                background: '#eff6ff',
+                                color: '#1d4ed8',
+                                border: '1px solid #bfdbfe',
+                                fontWeight: '800',
+                                fontSize: '0.72rem',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              ⚡ Full
+                            </button>
 
-                      {/* Action */}
-                      <td style={{ padding: '1.2rem 1.5rem', textAlign: 'right' }}>
-                        <button
-                          onClick={() => setSelectedBill(b)}
-                          style={{
-                            padding: '0.55rem 1rem',
-                            borderRadius: '10px',
-                            border: '1px solid #cbd5e1',
-                            background: '#ffffff',
-                            color: '#0a2e6b',
-                            fontWeight: '800',
-                            fontSize: '0.8rem',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px'
-                          }}
-                        >
-                          🔍 Item Profit
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                            {/* Clear / Delete Button */}
+                            {b.hasPaid && (
+                              <button
+                                onClick={() => handleClearPaidAmount(b)}
+                                title="Clear / Delete Paid Amount"
+                                style={{
+                                  padding: '0.45rem 0.6rem',
+                                  borderRadius: '6px',
+                                  background: '#fee2e2',
+                                  color: '#dc2626',
+                                  border: '1px solid #fca5a5',
+                                  fontWeight: '800',
+                                  fontSize: '0.72rem',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                ✕ Clear
+                              </button>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Balance Due */}
+                        <td style={{ padding: '1.2rem 1rem' }}>
+                          {b.balanceDue > 0 ? (
+                            <span style={{ display: 'inline-block', padding: '4px 8px', borderRadius: '6px', background: '#fff7ed', color: '#c2410c', fontWeight: '800', fontSize: '0.82rem', border: '1px solid #fed7aa' }}>
+                              ⚠️ ₹{b.balanceDue.toLocaleString('en-IN')} Due
+                            </span>
+                          ) : b.hasPaid && b.actualPaid >= b.billTotal ? (
+                            <span style={{ display: 'inline-block', padding: '4px 8px', borderRadius: '6px', background: '#dcfce7', color: '#15803d', fontWeight: '800', fontSize: '0.82rem' }}>
+                              ✅ Fully Paid
+                            </span>
+                          ) : (
+                            <span style={{ display: 'inline-block', padding: '4px 8px', borderRadius: '6px', background: '#fee2e2', color: '#991b1b', fontWeight: '800', fontSize: '0.78rem' }}>
+                              ❌ ₹0 Paid
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Wholesale Buy Cost */}
+                        <td style={{ padding: '1.2rem 1rem', fontWeight: '800', color: '#78350f', fontSize: '0.92rem' }}>
+                          ₹{Math.round(b.billCost).toLocaleString('en-IN')}
+                        </td>
+
+                        {/* Realized Profit (Calculated Strictly on Actual Paid Amount) */}
+                        <td style={{ padding: '1.2rem 1rem' }}>
+                          {!b.hasPaid || b.actualPaid === 0 ? (
+                            <span style={{ color: '#94a3b8', fontSize: '0.82rem', fontWeight: '700' }}>
+                              ⏳ Pending
+                            </span>
+                          ) : (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              padding: '5px 10px',
+                              borderRadius: '8px',
+                              background: b.billProfit >= 0 ? '#ecfdf5' : '#fef2f2',
+                              color: b.billProfit >= 0 ? '#059669' : '#dc2626',
+                              fontWeight: '900',
+                              fontSize: '0.88rem'
+                            }}>
+                              {b.billProfit >= 0 ? `+₹${Math.round(b.billProfit).toLocaleString('en-IN')}` : `-₹${Math.round(Math.abs(b.billProfit)).toLocaleString('en-IN')}`}
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Action */}
+                        <td style={{ padding: '1.2rem 1.2rem', textAlign: 'right' }}>
+                          <button
+                            onClick={() => setSelectedBill(b)}
+                            style={{
+                              padding: '0.5rem 0.9rem',
+                              borderRadius: '10px',
+                              border: '1px solid #cbd5e1',
+                              background: '#ffffff',
+                              color: '#0a2e6b',
+                              fontWeight: '800',
+                              fontSize: '0.78rem',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px'
+                            }}
+                          >
+                            🔍 Item Profit
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -3732,7 +3945,7 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
             <div style={{ padding: '1.5rem 2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
               <div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: '900', color: '#0a2e6b', margin: 0 }}>
-                  Bill Profit Breakdown: {selectedBill.billNumber}
+                  Bill Realized Profit: #{selectedBill.billNumber}
                 </h3>
                 <span style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: '600' }}>
                   Customer: <b>{selectedBill.customerName}</b> ({selectedBill.place || 'SIVAKASI'})
@@ -3747,19 +3960,23 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
             </div>
 
             {/* Modal KPI Header */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', padding: '1.2rem 2rem', background: '#f0fdf4', borderBottom: '1px solid #bbf7d0' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', padding: '1.2rem 2rem', background: '#f0fdf4', borderBottom: '1px solid #bbf7d0' }}>
               <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#166534', textTransform: 'uppercase' }}>Customer Paid</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#14532d' }}>₹{selectedBill.billRevenue.toLocaleString('en-IN')}</div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#166534', textTransform: 'uppercase' }}>Bill Total</span>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#14532d' }}>₹{selectedBill.billTotal.toLocaleString('en-IN')}</div>
               </div>
               <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#854d0e', textTransform: 'uppercase' }}>Wholesale Cost (CP)</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#713f12' }}>₹{Math.round(selectedBill.billCost).toLocaleString('en-IN')}</div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#065f46', textTransform: 'uppercase' }}>Actual Paid</span>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#059669' }}>₹{selectedBill.actualPaid.toLocaleString('en-IN')}</div>
               </div>
               <div>
-                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>Net Profit & Margin</span>
-                <div style={{ fontSize: '1.3rem', fontWeight: '900', color: '#15803d' }}>
-                  +₹{Math.round(selectedBill.billProfit).toLocaleString('en-IN')} <span style={{ fontSize: '0.85rem' }}>({selectedBill.margin.toFixed(1)}%)</span>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#9a3412', textTransform: 'uppercase' }}>Balance Due</span>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#c2410c' }}>₹{selectedBill.balanceDue.toLocaleString('en-IN')}</div>
+              </div>
+              <div>
+                <span style={{ fontSize: '0.72rem', fontWeight: '800', color: '#15803d', textTransform: 'uppercase' }}>Realized Profit</span>
+                <div style={{ fontSize: '1.2rem', fontWeight: '900', color: '#15803d' }}>
+                  +₹{Math.round(selectedBill.billProfit).toLocaleString('en-IN')}
                 </div>
               </div>
             </div>
@@ -3774,8 +3991,8 @@ const ProfitPanel = ({ orders = [], products = [], fetchProducts, fetchOrders, s
                     <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>BUY RATE (CP)</th>
                     <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>SELL RATE (SP)</th>
                     <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>TOTAL COST</th>
-                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>CUSTOMER PAID</th>
-                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textAlign: 'right' }}>PROFIT</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b' }}>ITEM BILLED</th>
+                    <th style={{ padding: '0.8rem 0.5rem', fontSize: '0.72rem', fontWeight: '800', color: '#64748b', textAlign: 'right' }}>ITEM PROFIT</th>
                   </tr>
                 </thead>
                 <tbody>

@@ -302,6 +302,7 @@ async function initDB() {
     try { await db.execute(`ALTER TABLE orders ADD COLUMN state VARCHAR(100) DEFAULT 'Tamil Nadu'`); } catch (e) { }
     try { await db.execute(`ALTER TABLE orders ADD COLUMN taxInvoiceNo VARCHAR(100)`); } catch (e) { }
     try { await db.execute(`ALTER TABLE orders ADD COLUMN transportInfo VARCHAR(255)`); } catch (e) { }
+    try { await db.execute(`ALTER TABLE orders ADD COLUMN paidAmount DECIMAL(10,2) DEFAULT NULL`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN originalPrice DECIMAL(10,2)`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN offer INT DEFAULT 0`); } catch (e) { }
     try { await db.execute(`ALTER TABLE order_items ADD COLUMN subtotal DECIMAL(10,2)`); } catch (e) { }
@@ -572,19 +573,36 @@ app.post('/api/admin/products/bulk-cost-price', authenticateAdmin, async (req, r
   }
 });
 
-// 7. Admin: Update order status / delivery note
+// 7. Admin: Update order status / delivery note / paid amount
 app.patch('/api/admin/orders/:id/status', authenticateAdmin, async (req, res) => {
   try {
-    const { paymentStatus, orderStatus, deliveryNote } = req.body;
+    const { paymentStatus, orderStatus, deliveryNote, paidAmount } = req.body;
     const updates = [];
     const params = [];
     if (paymentStatus !== undefined) { updates.push('paymentStatus = ?'); params.push(paymentStatus); }
     if (orderStatus !== undefined) { updates.push('orderStatus = ?'); params.push(orderStatus); }
     if (deliveryNote !== undefined) { updates.push('deliveryNote = ?'); params.push(deliveryNote); }
+    if (paidAmount !== undefined) {
+      const pVal = (paidAmount === null || paidAmount === '') ? null : parseFloat(paidAmount);
+      updates.push('paidAmount = ?');
+      params.push(pVal);
+    }
     if (updates.length === 0) return res.status(400).json({ error: 'Nothing to update' });
     params.push(req.params.id);
     await db.execute(`UPDATE orders SET ${updates.join(', ')} WHERE id = ?`, params);
     res.json({ message: 'Order updated' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 7e. Admin: Update / Edit / Delete actual paid amount for a bill
+app.patch('/api/admin/orders/:id/paid-amount', authenticateAdmin, async (req, res) => {
+  try {
+    const { paidAmount } = req.body;
+    const val = (paidAmount === null || paidAmount === '' || paidAmount === undefined) ? null : parseFloat(paidAmount);
+    await db.execute('UPDATE orders SET paidAmount = ? WHERE id = ?', [val, req.params.id]);
+    res.json({ success: true, message: 'Paid amount updated successfully!', paidAmount: val });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
