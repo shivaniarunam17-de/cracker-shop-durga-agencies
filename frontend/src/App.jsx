@@ -1732,22 +1732,47 @@ const App = () => {
               </div>
 
               <div>
-                <h4 className="footer-col-title">Stay Updated</h4>
-                <p style={{ color: '#a0aec0', fontSize: '0.82rem' }}>Subscribe to get the latest offers and price list updates.</p>
-                <div className="newsletter-input-box">
-                  <label htmlFor="newsletterEmail" style={{ display: 'none' }}>Newsletter Email Address</label>
-                  <input
-                    id="newsletterEmail"
-                    name="newsletterEmail"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="Enter your email"
-                    className="newsletter-input"
-                    value={newsletterEmail}
-                    onChange={e => setNewsletterEmail(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && handleNewsletterSubscribe()}
+                <h4 className="footer-col-title">📍 Store & Factory Map</h4>
+                <p style={{ color: '#a0aec0', fontSize: '0.82rem', marginBottom: '8px' }}>
+                  {settings.shop_address || '2/553D, Mettamalai, Sivakasi - 626 230'}
+                </p>
+                <div style={{ borderRadius: '12px', overflow: 'hidden', border: '1px solid rgba(255, 255, 255, 0.15)', height: '110px', marginBottom: '10px' }}>
+                  <iframe
+                    title="Durga Agencies Location"
+                    src="https://maps.google.com/maps?q=Mettamalai%2C%20Sivakasi%2C%20Tamil%20Nadu%20626230&t=&z=13&ie=UTF8&iwloc=&output=embed"
+                    width="100%"
+                    height="100%"
+                    style={{ border: 0 }}
+                    allowFullScreen=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
                   />
-                  <button className="newsletter-btn" onClick={handleNewsletterSubscribe}>Subscribe</button>
+                </div>
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((settings.shop_address || '2/553D, Mettamalai, Sivakasi, Tamil Nadu 626230') + ' Durga Agencies')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                    color: '#071f4c',
+                    fontWeight: '800',
+                    fontSize: '0.82rem',
+                    padding: '0.65rem 1rem',
+                    borderRadius: '10px',
+                    textDecoration: 'none',
+                    boxShadow: '0 4px 12px rgba(245, 158, 11, 0.3)',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <span>🧭</span> Live GPS Navigation
+                </a>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '8px', fontSize: '0.74rem', color: '#94a3b8' }}>
+                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' }}></span>
+                  <span>Direct Factory Walk-in Welcome</span>
                 </div>
               </div>
             </div>
